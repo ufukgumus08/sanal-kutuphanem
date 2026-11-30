@@ -253,6 +253,7 @@ body:has(#room:not([hidden])) .hint,body:has(#plan:not([hidden])) .hint,body:has
 .kres .msg{padding:10px 12px;font-size:14px;color:var(--mute)}
 #fFound{display:flex;gap:10px;align-items:center;margin:-4px 0 12px;padding:8px 10px;border:1px solid var(--brass);border-radius:12px;font-size:14px}#fFound img{width:36px;height:54px;object-fit:cover;border-radius:3px}#fFound span{flex:1}#fFound button{flex:none;padding:6px 10px;min-height:0}
 #cNetCover{width:100%;margin:0 0 10px;font-size:14px;padding:8px}
+.whenrow{display:flex;gap:8px}.whenrow>label{flex:1;min-width:0}.whenrow>label[hidden]{display:none}
 </style>
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
 </head>
@@ -277,6 +278,7 @@ body:has(#room:not([hidden])) .hint,body:has(#plan:not([hidden])) .hint,body:has
   <div id="cHead"><img id="cHeadImg" alt=""><div><h2 id="cTitle"></h2>
   <p class="author" id="cAuthor"></p></div></div>
   <p id="cReading" hidden>Şu an okuyorum</p>
+  <div class="whenrow"><label id="cWhenL"><span id="cWhenT">Ne zaman</span><select id="cWhen"></select></label><label id="cMonL">Okuduğum ay<select id="cMon"></select></label></div>
   <button type="button" id="cNetCover">🔎 Gerçek kapağını bul</button><ul id="cNetRes" class="kres" hidden></ul>
   <div class="cact"><button id="cOpen" class="primary">Kitabı aç · alıntılar</button><button id="cDone" hidden>Bitti, okudum</button><button id="cStart" hidden class="ghost">Okumaya başladım</button></div>
   <button id="cMoreBtn" aria-expanded="false">Not ve ayarlar</button>
@@ -285,7 +287,6 @@ body:has(#room:not([hidden])) .hint,body:has(#plan:not([hidden])) .hint,body:has
   <div id="cCoverRow" class="coverrow"><img id="cCover" alt=""><div><label class="filebtn">Kapak fotoğrafı ekle<input type="file" id="cCoverIn" accept="image/*"></label><button id="cCoverDel" class="linkbtn" hidden>Kapağı kaldır</button></div></div>
   <label>Sırt rengi<div class="swatches" id="cColors"></div></label>
   <label id="cColL">Koleksiyonlar<div class="chips" id="cCols"></div></label>
-  <label id="cWhenL"><span id="cWhenT">Ne zaman</span><select id="cWhen"></select></label>
   <label style="margin-bottom:0">Rafını değiştir</label>
   <div class="seg" id="cMove"></div>
   </div>
@@ -373,7 +374,7 @@ body:has(#room:not([hidden])) .hint,body:has(#plan:not([hidden])) .hint,body:has
     <label>Yazarı<input id="fAuthor" maxlength="60" autocomplete="off"></label>
     <label>Bölüm<select id="fSec"></select></label>
     <div id="fNowRow" class="seg nowseg"><button type="button" data-now="0" class="on">Okudum</button><button type="button" data-now="1">📖 Şu an okuyorum</button></div>
-    <label id="fWhenL"><span id="fWhenT">Ne zaman</span><select id="fWhen"></select></label>
+    <div class="whenrow"><label id="fWhenL"><span id="fWhenT">Ne zaman</span><select id="fWhen"></select></label><label id="fMonL">Okuduğum ay<select id="fMon"></select></label></div>
     <label>Sırt rengi<div class="swatches" id="fColors"></div></label>
     <label>Not<textarea id="fNote" rows="2" placeholder="İsteğe bağlı"></textarea></label>
     <div class="actions"><button type="button" id="fCancel">Vazgeç</button><button type="submit" class="primary">Rafa koy</button></div>
@@ -473,8 +474,9 @@ const pmrem=new THREE.PMREMGenerator(renderer);
 scene.environment=pmrem.fromScene(new RoomEnvironment(renderer),0.04).texture;
 const ANISO=Math.min(8,renderer.capabilities.getMaxAnisotropy());
 
-let quality=matchMedia('(pointer:coarse)').matches?'normal':'high';
-try{quality=localStorage.getItem(KEY+'.q')||quality}catch(e){}
+let quality=matchMedia('(pointer:coarse)').matches?'eco':'high';
+try{const q=localStorage.getItem(KEY+'.q');if(q&&(localStorage.getItem(KEY+'.q2')||!matchMedia('(pointer:coarse)').matches))quality=q}catch(e){}
+let shadowDirty=true;const dirtyShadows=()=>{shadowDirty=true};
 const composer=new EffectComposer(renderer,new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType,samples:4}));
 composer.addPass(new RenderPass(scene,camera));
 let gtao=null;
@@ -490,10 +492,11 @@ const grade=new ShaderPass({uniforms:{tDiffuse:{value:null},uTime:{value:0}},
   void main(){vec4 c=texture2D(tDiffuse,vUv);vec2 d=(vUv-.5)*vec2(1.15,1.);float v=smoothstep(.9,.2,length(d));
   c.rgb*=mix(.5,1.,v);c.rgb=mix(c.rgb,c.rgb*vec3(1.04,1.,.94),.6);c.rgb+=(h(vUv*937.+fract(uTime))-.5)*.022;gl_FragColor=c;}`});
 composer.addPass(grade);
-function applyQuality(){
-  if(gtao)gtao.enabled=quality==='high';
-  renderer.setPixelRatio(Math.min(devicePixelRatio,quality==='high'?2:1.75));
-  $('#qBtn').textContent='Kalite: '+(quality==='high'?'yüksek':'normal');resize();
+function applyQuality(){const eco=quality==='eco';
+  if(gtao)gtao.enabled=quality==='high';bloom.enabled=!eco;renderer.shadowMap.autoUpdate=!eco;shadowDirty=true;
+  const ns=eco?0:4;for(const rt of[composer.renderTarget1,composer.renderTarget2])if(rt.samples!==ns){rt.samples=ns;rt.dispose()}
+  renderer.setPixelRatio(Math.min(devicePixelRatio,quality==='high'?2:eco?1.3:1.75));
+  $('#qBtn').textContent='Kalite: '+(quality==='high'?'yüksek':eco?'pil dostu':'normal');resize();
 }
 
 /* ================= prosedürel dokular ================= */
@@ -979,7 +982,7 @@ let NORES=false;function buildShelf(key){if(!cases[key])return;const noRes=NORES
     if(!assign[si].length&&r()<.6){const d=DECOR[Math.floor(r()*DECOR.length)];if(s.x1-cur>d.w+.1){const o=d.make(r);o.position.set(cur+.06+d.w/2,s.y,CD/2+.02);o.rotation.y=(r()-.5)*.6;
       o.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true}});c.books.add(o);cur+=.12+d.w}}
     const free=s.x1-cur;if(free>.5)stackLocal(c.books,s.x1-.38-r()*Math.max(0,free-.5)*.5,s.y,r)});
-  antique=antiqueStore.static;buildAntiqueMeshes(key);
+  antique=antiqueStore.static;buildAntiqueMeshes(key);dirtyShadows();
   if(overflow&&!noRes&&RES.some(Boolean)){NORES=true;try{buildShelf(key)}finally{NORES=false}}
 }
 const stackMats=['#4a1812','#1c2e22','#2a2238','#3e2716','#14202e'].map(c=>P({color:c,roughness:.5,bumpMap:leatherBump,bumpScale:.3}));
@@ -1286,7 +1289,7 @@ function paintingMesh(pt,W,H){const k=pt.id+W+'x'+H;if(paintCache[k])return pain
   add(g,new THREE.PlaneGeometry(W,H),M({map:tex(c),roughness:.75,bumpMap:walnutBump,bumpScale:.3}),0,0,.052,false);
   B(g,.16,.02,.05,0,H/2+f+.03,.06,brass,.008);add(g,new THREE.PlaneGeometry(.14,.012),new THREE.MeshBasicMaterial({color:'#fff2c8'}),0,H/2+f+.019,.087,false).rotation.x=Math.PI/2;
   g.traverse(m=>{if(m.isMesh)m.castShadow=false});scene.add(g);paintCache[k]=g;return g}
-function applyPaintings(){for(const g of Object.values(paintCache))g.visible=false;const pm=room.paint||{};
+function applyPaintings(){dirtyShadows();for(const g of Object.values(paintCache))g.visible=false;const pm=room.paint||{};
   for(const pt of PAINTINGS){const w=WALL_SLOTS.find(x=>x.id===pm[pt.id]);if(!w)continue;const g=paintingMesh(pt,w.w,w.h);g.position.set(...w.p);g.rotation.y=w.ry;g.visible=true;g.userData.paintId=pt.id;g.traverse(m=>{m.userData.paintId=pt.id})}}
 /* ---------- eklenebilir eşyalar ---------- */
 let pendulum=null;
@@ -1356,7 +1359,7 @@ $('#nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)f
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function openCard(id){const b=books.find(x=>x.id===id);if(!b)return closeCard();$('#cMore').hidden=true;$('#cMoreBtn').setAttribute('aria-expanded','false');$('#cMoreBtn').textContent='Not ve ayarlar';if(!$('#room').hidden){$('#room').hidden=true;renderTab()}selectedId=id;$('#card').hidden=false;
   $('#cSec').textContent=SECTIONS[b.section].name;$('#cTitle').textContent=b.title;$('#cAuthor').textContent=(b.author||'Yazar belirtilmemiş')+(b.section==='read'&&b.readMonth&&b.year?` · ${AYLAR[b.readMonth-1]} ${b.year}'da okudum`:'')+(b.fav?' · ★ favori':'');$('#cNote').value=b.note||'';
-  setWhen('#cWhenL','#cWhenT','#cWhen',b.section,b.section==='read'?(b.reading?'now':b.year):b.month);cardActs(b);$('#plan').hidden=true;$('#colp').hidden=true;renderCardExtras(b);
+  setWhen('#cWhenL','#cWhenT','#cWhen',b.section,b.section==='read'?(b.reading?'now':b.year):b.month);cardActs(b);cMonSync(b);$('#plan').hidden=true;$('#colp').hidden=true;renderCardExtras(b);
   $('#cMove').innerHTML=Object.entries(SECTIONS).map(([k,s])=>`<button data-s="${k}" class="${k===b.section?'on':''}">${esc(s.short)}</button>`).join('');resetDel()}
 function closeCard(){selectedId=null;$('#card').hidden=true;if(typeof closeAcc==='function')closeAcc(true);renderPlan();renderColp()}
 function colHas(cid,bid){const c=collections.find(x=>x.id===cid);return!!c&&c.ids.includes(bid)}
@@ -1512,6 +1515,13 @@ function whenOpts(sec,val){if(sec==='read'){const ys=[];for(let y=CY;y>=CY-12;y-
   if(sec==='toread'||sec==='buy'){const ms=[];for(let i=0;i<12;i++)ms.push(ym(i));if(val&&!ms.includes(val))ms.unshift(val);
     const ys=[CY,CY+1,CY+2,CY+3].map(String);if(val&&val.length===4&&!ys.includes(val))ys.push(val);
     return `<optgroup label="Ay">`+ms.map(m=>`<option value="${m}" ${m===val?'selected':''}>${m===ym(0)?'Bu ay ('+AYLAR[CM]+')':ymLabel(m)}</option>`).join('')+`</optgroup><optgroup label="Sadece yıl">`+ys.map(y=>`<option value="${y}" ${y===val?'selected':''}>${y} içinde (ay belli değil)</option>`).join('')+`</optgroup><option value="" ${!val?'selected':''}>Belli değil</option>`}return''}
+
+const monOpts=v=>`<option value="">Ay belli değil</option>`+AYLAR.map((a,i)=>`<option value="${i+1}" ${v===i+1?'selected':''}>${a}</option>`).join('');
+function fMonSync(){const read=$('#fSec').value==='read',y=$('#fWhen').value;const show=read&&/^\d{4}$/.test(y);$('#fMonL').hidden=!show;if(show&&!$('#fMon').options.length)$('#fMon').innerHTML=monOpts(+y===CY?CM+1:null)}
+$('#fWhen').addEventListener('change',()=>{if(/^\d{4}$/.test($('#fWhen').value)&&$('#fSec').value==='read'){$('#fMon').innerHTML=monOpts(+$('#fWhen').value===CY?CM+1:null)}fMonSync()});
+$('#fSec').addEventListener('change',fMonSync);$('#fNowRow').addEventListener('click',()=>setTimeout(fMonSync));
+$('#cMon').addEventListener('change',e=>{const b=books.find(x=>x.id===selectedId);if(!b)return;b.readMonth=+e.target.value||null;save();buildShelf(b.section);openCard(b.id)});
+function cMonSync(b){const show=b.section==='read'&&!b.reading&&!!b.year;$('#cMonL').hidden=!show;if(show)$('#cMon').innerHTML=monOpts(b.readMonth||null)}
 function setReadWhen(b,v){if(v==='now'){b.reading=true;b.year=null;b.readMonth=null}else{const was=b.reading;delete b.reading;b.year=whenVal('read',v);if(was&&b.year===CY&&!b.readMonth)b.readMonth=CM+1}}
 function setWhen(lab,txt,sel,sec,val){$(lab).hidden=false;$(txt).textContent=sec==='read'?'Okuduğum yıl':sec==='buy'?'Almayı planladığım ay':'Okumayı planladığım ay';$(sel).innerHTML=whenOpts(sec,val)}
 const whenVal=(sec,v)=>sec==='read'?(v?Number(v):null):(v||null);
@@ -1524,11 +1534,11 @@ $('#fWhen').addEventListener('change',()=>{if($('#fSec').value==='read')fNow($('
 $('#fSec').innerHTML=Object.entries(SECTIONS).map(([k,s])=>`<option value="${k}">${s.name}</option>`).join('');
 function renderSwatches(){$('#fColors').innerHTML=COLORS.map(c=>`<button type="button" data-c="${c}" style="background:${c}" class="${c===pickColor?'on':''}" aria-label="Renk ${c}"></button>`).join('')}
 $('#fColors').addEventListener('click',e=>{const b=e.target.closest('button');if(b){pickColor=b.dataset.c;renderSwatches()}});
-$('#addBtn').onclick=()=>{$('#addForm').reset();KAT.pick=null;KAT.seq++;$('#fRes').hidden=true;$('#fFound').hidden=true;$('#fSec').value=current;setWhen('#fWhenL','#fWhenT','#fWhen',current,current==='read'?CY:current==='toread'?ym(0):null);pickColor=COLORS[Math.floor(Math.random()*COLORS.length)];renderSwatches();fNow(false);$('#modal').hidden=false;$('#fTitle').focus()};
+$('#addBtn').onclick=()=>{$('#addForm').reset();$('#fMon').innerHTML='';setTimeout(fMonSync);KAT.pick=null;KAT.seq++;$('#fRes').hidden=true;$('#fFound').hidden=true;$('#fSec').value=current;setWhen('#fWhenL','#fWhenT','#fWhen',current,current==='read'?CY:current==='toread'?ym(0):null);pickColor=COLORS[Math.floor(Math.random()*COLORS.length)];renderSwatches();fNow(false);$('#modal').hidden=false;$('#fTitle').focus()};
 $('#fCancel').onclick=()=>{$('#modal').hidden=true};
 $('#modal').addEventListener('click',e=>{if(e.target.id==='modal')$('#modal').hidden=true});
 $('#addForm').addEventListener('submit',e=>{e.preventDefault();const title=$('#fTitle').value.trim();if(!title)return;
-  const b={id:'b'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),added:Date.now(),section:$('#fSec').value,title,author:$('#fAuthor').value.trim(),color:pickColor,note:$('#fNote').value.trim()};b.year=null;if(b.section==='read')setReadWhen(b,$('#fWhen').value);b.month=b.section!=='read'?whenVal('toread',$('#fWhen').value):null;
+  const b={id:'b'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),added:Date.now(),section:$('#fSec').value,title,author:$('#fAuthor').value.trim(),color:pickColor,note:$('#fNote').value.trim()};b.year=null;if(b.section==='read'){setReadWhen(b,$('#fWhen').value);if(b.year&&!$('#fMonL').hidden)b.readMonth=+$('#fMon').value||null}b.month=b.section!=='read'?whenVal('toread',$('#fWhen').value):null;
   const pk=KAT.pick;KAT.pick=null;if(pk){if(pk.pages)b.pages=pk.pages;if(pk.isbn)b.isbn=pk.isbn}books.push(b);save();buildShelf(b.section);renderNav();$('#modal').hidden=true;$('#fRes').hidden=true;$('#fFound').hidden=true;flyTo(b.section);setTimeout(()=>openBook(b.id),1100);if(pk&&pk.thumb)applyNetCover(b,pk)});
 
 
@@ -1760,7 +1770,7 @@ $('#bkSave').onclick=()=>{const sec=$('#bkSec').value;const dy=$('#bkDy')?.value
     books.push(b);n++}
   save();buildShelf(sec);renderNav();renderPlan();renderColp();$('#bulk').hidden=true;$('#bkText').value='';flyTo(sec)};
 
-$('#qBtn').onclick=()=>{quality=quality==='high'?'normal':'high';try{localStorage.setItem(KEY+'.q',quality)}catch(e){}applyQuality()};
+$('#qBtn').onclick=()=>{quality=quality==='eco'?'normal':quality==='normal'?'high':'eco';try{localStorage.setItem(KEY+'.q',quality);localStorage.setItem(KEY+'.q2','1')}catch(e){}applyQuality()};
 
 /* ================= oda ayarları ================= */
 const DEF_NAMES=Object.fromEntries(Object.entries(SECTIONS).map(([k,v])=>[k,[v.name,v.short]]));
@@ -1781,20 +1791,20 @@ function applyColors(){
   leather.color.set((OPTS.leather.list[room.leather]||OPTS.leather.list.bordo)[1]);
   velvet.color.set((OPTS.curtain.list[room.curtain]||OPTS.curtain.list.bordo)[1]);
 }
-function applyMood(){const m=room.mood;
+function applyMood(){dirtyShadows();const m=room.mood;
   const L={aksam:{exp:1,hemi:.35,hc:'#ffe2c0',ch:14,spot:48,moon:[6,'#8ea8e0'],sky:nightSky,lamp:5,sc:1.6},
            gece:{exp:.85,hemi:.12,hc:'#c8b8a8',ch:4,spot:30,moon:[9,'#6f8cd0'],sky:nightSky,lamp:6,sc:1.2},
            gunduz:{exp:1.2,hemi:3,hc:'#fff4e6',ch:6,spot:38,moon:[60,'#fff1dc'],sky:daySky,lamp:0,sc:0}}[m]||{};
   renderer.toneMappingExposure=L.exp;hemi.intensity=L.hemi;hemi.color.set(L.hc);chandLight.intensity=L.ch;mainSpots.forEach(s=>s.intensity=L.spot);
   moons.forEach(s=>{s.intensity=L.moon[0];s.color.set(L.moon[1]);s.angle=m==='gunduz'?1.1:.9});skyMat.map=L.sky;skyMat.needsUpdate=true;if(typeof applyView==='function')applyView();lampLight.intensity=L.lamp;sconces.forEach(s=>s.intensity=L.sc);
 }
-function applyItems(){for(const it of Object.values(MOV)){const st=room.items[it.id]||{};const on=st.on??it.def.on;it.g.visible=on;
+function applyItems(){dirtyShadows();for(const it of Object.values(MOV)){const st=room.items[it.id]||{};const on=st.on??it.def.on;it.g.visible=on;
   if(it.movable){it.g.position.x=st.x??it.def.x;it.g.position.z=st.z??it.def.z;it.g.rotation.y=st.ry??it.def.ry}}
   flames.forEach(f=>f.visible=room.fire);if(window.__ember)window.__ember.visible=room.fire;dust.visible=room.dust;
   if(typeof syncFloorFlowers==='function')syncFloorFlowers();if(selMov&&!MOV[selMov].g.visible)selectMov(null)}
 function applyNames(){for(const k of Object.keys(SECTIONS)){const n=(room.names[k]||'').trim();SECTIONS[k].name=n||DEF_NAMES[k][0];SECTIONS[k].short=n||DEF_NAMES[k][1]}
   $('#fSec').innerHTML=Object.entries(SECTIONS).map(([k,s])=>`<option value="${k}">${esc(s.name)}</option>`).join('');renderNav()}
-function setItem(id,patch){room.items[id]={...(room.items[id]||{}),...patch};saveRoom();applyItems()}
+function setItem(id,patch){room.items[id]={...(room.items[id]||{}),...patch};saveRoom();applyItems();dirtyShadows()}
 
 const selMarker=new THREE.Mesh(new THREE.RingGeometry(.55,.6,64),new THREE.MeshBasicMaterial({color:'#e8c97a',transparent:true,opacity:.8,depthWrite:false}));
 selMarker.rotation.x=-Math.PI/2;selMarker.visible=false;scene.add(selMarker);
@@ -1991,7 +2001,7 @@ function floorAt(e){const r=canvas.getBoundingClientRect();ndc.set((e.clientX-r.
 
 
 /* ---------- basılı tutup sürükleyerek taşıma ---------- */
-window.__probe=()=>({accMeshes,cases,camera,THREE,paintCache});
+window.__probe=()=>({accMeshes,cases,camera,THREE,paintCache,renderer});
 const evAt=d=>({clientX:d.x,clientY:d.y});
 function dragHint(t){const h=$('#dragHint');h.textContent=t;h.hidden=!t}
 function holdStart(d){const e=evAt(d);
@@ -2074,7 +2084,11 @@ addEventListener('resize',resize);
 const clock=new THREE.Clock();const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
 let lastInput=performance.now(),skip=0,fc=0,colBoxes=[];['pointerdown','pointermove','wheel','keydown','touchstart'].forEach(t=>addEventListener(t,()=>lastInput=performance.now(),{passive:true}));
 const COARSE=matchMedia('(pointer:coarse)').matches;
-function loop(){
+let lastR=0,animBusy=false;
+function loop(){const now=performance.now();const eco=quality==='eco';
+  const active=tween||keys.size||down||pinch||now-lastInput<1500||Math.abs(vel.f)+Math.abs(vel.s)>.01||animBusy;
+  const minI=eco?(active?32:(room.fire?220:900)):(COARSE?(active?15:45):0);
+  if(document.hidden||now-lastR<minI-2){requestAnimationFrame(loop);return}lastR=now;
   const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;step(dt);
   if(tween){tween.t=Math.min(1,(performance.now()-tween.s)/(tween.dur||1400));const k=ease(tween.t);for(const p of['x','z','yaw','pitch','h'])if(tween.to[p]!==undefined)view[p]=tween.from[p]+(tween.to[p]-tween.from[p])*k;if(tween.t>=1)tween=null}
   {const vk=(keys.has('KeyE')?1:0)-(keys.has('KeyQ')?1:0);if(vk){view.h=Math.max(HMIN,Math.min(HMAX,view.h+vk*dt*1.2));tween=null}}
@@ -2084,9 +2098,9 @@ function loop(){
     for(const bx of colBoxes){if(view.h>bx.max.y+.45||bx.max.y<.25)continue;const r=.32,x0=bx.min.x-r,x1=bx.max.x+r,z0=bx.min.z-r,z1=bx.max.z+r;
       if(view.x>x0&&view.x<x1&&view.z>z0&&view.z<z1){const d=[view.x-x0,x1-view.x,view.z-z0,z1-view.z];const i=d.indexOf(Math.min(...d));if(i===0)view.x=x0;else if(i===1)view.x=x1;else if(i===2)view.z=z0;else view.z=z1}}}
   camera.position.set(view.x,view.h+Math.sin(t*.7)*.004,view.z);camera.rotation.set(view.pitch,view.yaw,0);
-  for(const m of bookMeshes){const sel=m.userData.book.id===selectedId;const inCol=activeCol&&colHas(activeCol,m.userData.book.id);
-    const target=sel?.3:inCol?.06:m===hovered?.035:0;m.userData.pull+=(target-m.userData.pull)*Math.min(1,dt*8);m.position.z=m.userData.z0+m.userData.pull;
-    const rt=sel&&m.userData.pull>.15?Math.PI/2*.92:0;m.userData.rot+=(rt-m.userData.rot)*Math.min(1,dt*6);m.rotation.y=m.userData.rot;
+  animBusy=false;for(const m of bookMeshes){const sel=m.userData.book.id===selectedId;const inCol=activeCol&&colHas(activeCol,m.userData.book.id);
+    const target=sel?.3:inCol?.06:m===hovered?.035:0;if(Math.abs(target-m.userData.pull)>.002)animBusy=true;m.userData.pull+=(target-m.userData.pull)*Math.min(1,dt*8);m.position.z=m.userData.z0+m.userData.pull;
+    const rt=sel&&m.userData.pull>.15?Math.PI/2*.92:0;if(Math.abs(rt-m.userData.rot)>.004)animBusy=true;m.userData.rot+=(rt-m.userData.rot)*Math.min(1,dt*6);m.rotation.y=m.userData.rot;
     if(sel)ensureFront(m);const em=m.material[4];const want=inCol?.35:0;if(em.emissiveIntensity!==want){em.emissive.set('#6a4a14');em.emissiveIntensity=want}}
   for(const f of flames){const u=f.userData;u.p=(u.p+dt*u.sp)%1;const life=u.p;f.position.set(u.x*(1-life*.6)+Math.sin(t*3+u.sp*9)*.02,.18+life*.42,.22);
     const s=u.s*(1-life*.7);f.scale.set(s*.7,s*1.5,1);f.material.opacity=Math.sin(life*Math.PI)*.9}
@@ -2097,9 +2111,8 @@ function loop(){
   for(const f of floaters){f.position.y=(f.userData.y0??=f.position.y)+.01+Math.sin(t*1.8+f.id)*.008}
   if(selMarker.visible&&MOV[selMov]){const g=MOV[selMov].g;selMarker.position.set(g.position.x,.012,g.position.z)}
   const a=dust.geometry.attributes.position;for(let i=0;i<dustN;i++){a.array[i*3+1]+=Math.sin(t*.3+i)*.0004+.0001;if(a.array[i*3+1]>3.9)a.array[i*3+1]=0}a.needsUpdate=true;
-  const idle=!tween&&!keys.size&&!down&&!pinch&&performance.now()-lastInput>2000&&Math.abs(vel.f)+Math.abs(vel.s)<.01;
-  if(idle&&COARSE&&(skip++%3)){requestAnimationFrame(loop);return}
-  grade.uniforms.uTime.value=t;composer.render();requestAnimationFrame(loop);
+  if(eco&&(shadowDirty||animBusy||(down&&(down.hold||down.drag)))){renderer.shadowMap.needsUpdate=true;shadowDirty=false}
+  grade.uniforms.uTime.value=eco?0:t;composer.render();requestAnimationFrame(loop);
 }
 const fontsReady=Promise.race([Promise.all([document.fonts.load('700 64px "Cormorant Garamond"'),document.fonts.load('600 34px "Source Sans 3"')]),new Promise(r=>setTimeout(r,2500))]);
 Promise.all([fontsReady.catch(()=>{}),idbOpen().then(idbAll)]).finally(()=>{

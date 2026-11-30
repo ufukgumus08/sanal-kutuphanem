@@ -47,7 +47,7 @@ function banner(s){var b=document.createElement('div');b.className='autobn';
 
 
 /* güncelleme: yeni sürüm varsa açılışta sor */
-var APP_V='e4b7653c',SITE='https://ufukgumus08.github.io/sanal-kutuphanem/',APK=SITE.replace('ufukgumus08.github.io/sanal-kutuphanem/','github.com/ufukgumus08/sanal-kutuphanem/releases/download/apk/SanalKutuphanem.apk');
+var APP_V='cf2e3dfb',SITE='https://ufukgumus08.github.io/sanal-kutuphanem/',APK=SITE.replace('ufukgumus08.github.io/sanal-kutuphanem/','github.com/ufukgumus08/sanal-kutuphanem/releases/download/apk/SanalKutuphanem.apk');
 var lastCheck=0,updShown=false;
 function swReg(){return'serviceWorker'in navigator?navigator.serviceWorker.getRegistration():Promise.resolve(null)}
 function checkUpdate(){if(updShown||Date.now()-lastCheck<20*60*1000)return;lastCheck=Date.now();
