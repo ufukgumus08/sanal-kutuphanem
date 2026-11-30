@@ -1,0 +1,58 @@
+name: Android APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: apk
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Web dosyalarını hazırla
+        run: |
+          mkdir -p cap/www
+          rsync -a --exclude '.git' --exclude '.github' --exclude 'cap' --exclude 'android-res' --exclude 'sw.js' ./ cap/www/
+      - name: Capacitor projesi
+        working-directory: cap
+        run: |
+          npm init -y >/dev/null
+          npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/filesystem@6 @capacitor/share@6
+          cat > capacitor.config.json <<'JSON'
+          {"appId":"io.github.ufukgumus08.sanalkutuphanem","appName":"Sanal Kütüphanem","webDir":"www","android":{"backgroundColor":"#140b06"}}
+          JSON
+          npx cap add android
+          npx cap sync android
+      - name: Simge ve açılış ekranı
+        working-directory: cap/android/app/src/main/res
+        run: |
+          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do cp $GITHUB_WORKSPACE/android-res/mipmap-$d/*.png mipmap-$d/; done
+          printf '<?xml version="1.0" encoding="utf-8"?>\n<resources><color name="ic_launcher_background">#1C120C</color></resources>\n' > values/ic_launcher_background.xml
+          find . -name 'splash.png' -exec cp $GITHUB_WORKSPACE/android-res/splash.png {} \;
+      - name: APK derle
+        working-directory: cap/android
+        run: |
+          mkdir -p ~/.android && cp $GITHUB_WORKSPACE/android-res/debug.keystore ~/.android/debug.keystore
+          VC=$(( $(date +%s) / 60 ))
+          sed -i "s/versionCode [0-9]*/versionCode $VC/; s/versionName \"[^\"]*\"/versionName \"1.0.$GITHUB_RUN_NUMBER\"/" app/build.gradle
+          chmod +x gradlew && ./gradlew assembleDebug --no-daemon -q
+          cp app/build/outputs/apk/debug/app-debug.apk $GITHUB_WORKSPACE/SanalKutuphanem.apk
+      - name: İndirme bağlantısına koy
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk
+          name: Sanal Kütüphanem (Android)
+          body: "Android telefonlar için. SanalKutuphanem.apk dosyasını indirip açın; telefon izin isterse 'Bu kaynaktan yüklemeye izin ver'i açın."
+          files: SanalKutuphanem.apk
+          make_latest: true

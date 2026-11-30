@@ -3,11 +3,14 @@
 'use strict';
 var KEY='sanal-kutuphane.v1',KEYS=[KEY,KEY+'.col',KEY+'.room',KEY+'.del',KEY+'.q'];
 var AY=['Oca','Şub','Mar','Nis','May','Haz','Tem','Ağu','Eyl','Eki','Kas','Ara'];
-if('serviceWorker'in navigator)addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
+var NATIVE=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());
+if(!NATIVE&&'serviceWorker'in navigator)addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 
 /* yedek dosyası: paylaş menüsü (Dosyalar'a kaydet) ya da indirme */
-window.__appDL={save:async function(o){var f=new File([o.data],o.filename,{type:'application/json'});
+window.__appDL={save:async function(o){if(NATIVE){var P=Capacitor.Plugins;var w=await P.Filesystem.writeFile({path:o.filename,data:o.data,directory:'CACHE',encoding:'utf8'});
+    try{await P.Share.share({title:o.filename,files:[w.uri],dialogTitle:'Yedeği kaydet'})}catch(e){if(/cancel/i.test(String(e&&e.message||''))){var er0=new Error('cancel');er0.code='cancelled';throw er0}throw e}return}
+  var f=new File([o.data],o.filename,{type:'application/json'});
   if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:o.filename});return}catch(e){if(e&&e.name==='AbortError'){var er=new Error('cancel');er.code='cancelled';throw er}}}
   var u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=o.filename;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},5000)}};
 
