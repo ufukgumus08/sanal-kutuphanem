@@ -1,0 +1,2 @@
+{"name":"Sanal Kütüphanem","short_name":"Kütüphanem","description":"Okuduğum, okuyacağım ve alacağım kitaplar için 3B kütüphane odası","lang":"tr","start_url":"./","scope":"./","display":"standalone","orientation":"any","background_color":"#140b06","theme_color":"#1c120c",
+"icons":[{"src":"icons/icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"},{"src":"icons/icon-512.png","sizes":"512x512","type":"image/png","purpose":"any"},{"src":"icons/maskable-512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}]}

@@ -1,0 +1,10 @@
+const V='kutuphanem-02c0f8ed';
+const CORE=['./','index.html','app.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/apple-touch-icon.png','vendor/three/three.module.js',
+'vendor/three/addons/environments/RoomEnvironment.js','vendor/three/addons/geometries/RoundedBoxGeometry.js','vendor/three/addons/math/SimplexNoise.js','vendor/three/addons/postprocessing/EffectComposer.js','vendor/three/addons/postprocessing/GTAOPass.js','vendor/three/addons/postprocessing/MaskPass.js','vendor/three/addons/postprocessing/OutputPass.js','vendor/three/addons/postprocessing/Pass.js','vendor/three/addons/postprocessing/RenderPass.js','vendor/three/addons/postprocessing/ShaderPass.js','vendor/three/addons/postprocessing/UnrealBloomPass.js','vendor/three/addons/shaders/CopyShader.js','vendor/three/addons/shaders/GTAOShader.js','vendor/three/addons/shaders/LuminosityHighPassShader.js','vendor/three/addons/shaders/OutputShader.js','vendor/three/addons/shaders/PoissonDenoiseShader.js'];
+self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting()))});
+self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==V&&k!=='kutuphanem-ek').map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
+self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET')return;const u=new URL(r.url);
+  if(r.mode==='navigate'||u.pathname.endsWith('/index.html')){e.respondWith(fetch(r).then(res=>{const c=res.clone();caches.open(V).then(x=>x.put('index.html',c));return res}).catch(()=>caches.match('index.html')));return}
+  if(u.origin===location.origin||/fonts\.(googleapis|gstatic)\.com$/.test(u.hostname)){
+    e.respondWith(caches.match(r).then(hit=>{const net=fetch(r).then(res=>{if(res.ok||res.type==='opaque'){const c=res.clone();caches.open(u.origin===location.origin&&!u.pathname.includes('/ocr/')?V:'kutuphanem-ek').then(x=>x.put(r,c))}return res});
+      if(hit){if(!u.pathname.includes('/ocr/')&&!u.pathname.includes('/vendor/'))net.catch(()=>{});return hit}return net}))}});
