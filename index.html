@@ -27,7 +27,8 @@
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;overflow:hidden;background:#0d0906;color:var(--ink);font:16px/1.5 "Source Sans 3",system-ui,sans-serif}
 body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}input,textarea,select{-webkit-user-select:text;user-select:text}#pad,#pad button,button{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+#dragHint{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 120px);transform:translateX(-50%);z-index:40;padding:8px 14px;font-size:14px;width:max-content;max-width:calc(100% - 24px);pointer-events:none;text-align:center}#dragHint[hidden]{display:none}
 .panel{background:var(--glass);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.45)}
 button,select,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer;min-height:44px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.04);padding:0 14px}
@@ -379,6 +380,7 @@ body:has(#room:not([hidden])) .hint,body:has(#plan:not([hidden])) .hint,body:has
   </form>
 </div>
 
+<div id="dragHint" class="panel" hidden></div>
 <div id="loading">Kütüphane hazırlanıyor…</div>
 
 <script type="module">
@@ -944,27 +946,31 @@ function shelfLabel(g,x,y,text,hot){const c=drawCanvas(1024,192,(q,w,h)=>{const 
     let fs=132;do{q.font=`700 ${fs}px "Source Sans 3", sans-serif`;fs-=4}while(q.measureText(text).width>w-60&&fs>30);q.fillText(text,w/2,h/2+6)});
   const w=Math.min(.85,.26+text.length*.04);const lt=tex(c);const m=new THREE.Mesh(new THREE.PlaneGeometry(w,.11),new THREE.MeshBasicMaterial({map:lt,color:hot?'#e8e0cc':'#d4c8ae'}));
   m.position.set(x+w/2,y-T/2-.032,CD+.006);m.userData.label=1;g.add(m)}
-function buildShelf(key){if(!cases[key])return;
+let NORES=false;function buildShelf(key){if(!cases[key])return;const noRes=NORES;
   const c=cases[key];for(let i=floaters.length-1;i>=0;i--)if(!floaters[i].parent||floaters[i].parent===c.books)floaters.splice(i,1);disposeGroup(c.books);antique=antiqueStore[key]={shells:[],pages:[]};c.books.updateMatrixWorld(true);
   for(let i=bookMeshes.length-1;i>=0;i--)if(bookMeshes[i].userData.book.section===key)bookMeshes.splice(i,1);
   for(let i=accMeshes.length-1;i>=0;i--)if(accMeshes[i].userData.accKey===key)accMeshes.splice(i,1);
   const list=books.filter(b=>b.section===key);
   c.plaqueMat.map?.dispose();c.plaqueMat.map=plaqueTex(key,list.length);c.plaqueMat.needsUpdate=true;
   const order=[4,3,2,1,0];const slots=[];for(const row of order)for(const bay of[0,1])slots.push(c.slots.find(s=>s.row===row&&s.bay===bay));
-  const st=slots.map(s=>({cur:s.x0+.015,placed:0}));let si=0;
+  const st=slots.map(s=>({cur:s.x0+.015,placed:0}));let si=0;let overflow=0;
+  const RES=slots.map(()=>0),LEFT=slots.map(()=>[]);if(!noRes){const pref=room.accPos||{};for(const a of SHELF_ACC){const pp=pref[a.id];if(!pp||(room.shelfAcc||{})[a.id]!==key||a.garland)continue;const i=slots.findIndex(s=>s.row===pp.row&&s.bay===pp.bay);if(i<0)continue;if(pp.side==='l'){LEFT[i].push(a);st[i].cur+=a.w*1.3+.07}else RES[i]+=a.w*1.3+.07+(RES[i]?0:.08)}}
   for(const grp of groupsFor(key,list)){
     if(st[si].placed&&si<slots.length-1)si++;else if(st[si].placed)st[si].cur+=.06;
     if(grp.label)shelfLabel(c.books,st[si].cur,slots[si].y,grp.label,grp.hot);
     let pm=null;
     for(const b of grp.books){const m=makeBook(b);const{t,h,d}=m.userData;const div=grp.months&&b.readMonth&&b.readMonth!==pm?b.readMonth:0;pm=b.readMonth||pm;const dw=div?.02:0;
-      if(slots[si].x1-st[si].cur-t-dw<.03){if(si<slots.length-1){si++;if(grp.label)shelfLabel(c.books,st[si].cur,slots[si].y,grp.label,grp.hot)}else{disposeGroup({traverse:f=>f(m),clear(){}});continue}}
+      if(slots[si].x1-RES[si]-st[si].cur-t-dw<.03){if(si<slots.length-1){si++;if(grp.label)shelfLabel(c.books,st[si].cur,slots[si].y,grp.label,grp.hot)}else{overflow++;disposeGroup({traverse:f=>f(m),clear(){}});continue}}
       if(div){monthTab(c.books,st[si].cur+.009,slots[si].y,div);st[si].cur+=dw}
       const s=slots[si];m.position.set(st[si].cur+t/2,s.y+h/2,CD-d/2-.03);m.userData.z0=m.position.z;c.books.add(m);bookMeshes.push(m);st[si].cur+=t+.0015;st[si].placed++}
   }
   const keepEmpty=new Set();if(!list.length){shelfLabel(c.books,slots[5].x0+.02,slots[5].y,'Henüz kitap yok',false);[2,3,4,5].forEach(i=>keepEmpty.add(i))}
-  const accs=SHELF_ACC.filter(a=>(room.shelfAcc||{})[a.id]===key);const assign=slots.map(()=>[]);
+  const leftIds=new Set();LEFT.forEach((L,si)=>{let x=slots[si].x0+.02;for(const a of L){leftIds.add(a.id);const o=a.make();o.scale.setScalar(1.3);o.position.set(x+a.w*.65,slots[si].y,CD/2+.04);o.userData.accRoot=a.id;o.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true;m.userData.acc=a.id;m.userData.accKey=key;m.userData.accObj=o;accMeshes.push(m)}});if(o.userData.float)floaters.push(o);c.books.add(o);x+=a.w*1.3+.07}});
+  const accs=SHELF_ACC.filter(a=>(room.shelfAcc||{})[a.id]===key&&!leftIds.has(a.id));const assign=slots.map(()=>[]);
   if(accs.some(a=>a.garland))garland(c.books,CW_MAIN);
-  for(const a of accs.filter(a=>!a.garland)){let best=-1,bf=0;slots.forEach((s,i)=>{const used=assign[i].reduce((q,x)=>q+x.w*1.3+.07,0);const free=s.x1-st[i].cur-(st[i].placed?.06:0)-used;if(free>a.w*1.3+.08&&(best<0||(st[i].placed&&!st[best].placed)||(!!st[i].placed===!!st[best].placed&&free>bf))){best=i;bf=free}});if(best>=0)assign[best].push(a)}
+  const freeAt=(i,a)=>{const s=slots[i];const used=assign[i].reduce((q,x)=>q+x.w*1.3+.07,0);return s.x1-st[i].cur-(st[i].placed?.06:0)-used-(a.w*1.3+.08)};const pref=room.accPos||{};const later=[];
+  for(const a of accs.filter(a=>!a.garland)){const pp=pref[a.id];let pi=-1;if(pp&&!noRes){const ex=slots.findIndex(s=>s.row===pp.row&&s.bay===pp.bay);if(ex>=0&&RES[ex]){assign[ex].push(a);continue}}if(pp){const cand=slots.map((s,i)=>i).sort((i,j)=>{const d=k=>Math.abs(slots[k].row-pp.row)*2+(slots[k].bay===pp.bay?0:1);return d(i)-d(j)});pi=cand.find(i=>freeAt(i,a)>0)??-1}if(pi>=0)assign[pi].push(a);else later.push(a)}
+  for(const a of later){let best=-1,bf=0;slots.forEach((s,i)=>{const used=assign[i].reduce((q,x)=>q+x.w*1.3+.07,0);const free=s.x1-st[i].cur-(st[i].placed?.06:0)-used;if(free>a.w*1.3+.08&&(best<0||(st[i].placed&&!st[best].placed)||(!!st[i].placed===!!st[best].placed&&free>bf))){best=i;bf=free}});if(best>=0)assign[best].push(a)}
   slots.forEach((s,si)=>{const r=rng(hash(key)+si*31);let cur=st[si].cur;const placed=st[si].placed;
     const putAcc=()=>{for(const a of assign[si]){const o=a.make();o.scale.setScalar(1.3);o.position.set(cur+.05+a.w*.65,s.y,CD/2+.04);o.userData.accRoot=a.id;o.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true;m.userData.acc=a.id;m.userData.accKey=key;m.userData.accObj=o;accMeshes.push(m)}});if(o.userData.float)floaters.push(o);c.books.add(o);cur+=a.w*1.3+.07}};
     if(keepEmpty.has(si)){putAcc();return}
@@ -974,6 +980,7 @@ function buildShelf(key){if(!cases[key])return;
       o.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true}});c.books.add(o);cur+=.12+d.w}}
     const free=s.x1-cur;if(free>.5)stackLocal(c.books,s.x1-.38-r()*Math.max(0,free-.5)*.5,s.y,r)});
   antique=antiqueStore.static;buildAntiqueMeshes(key);
+  if(overflow&&!noRes&&RES.some(Boolean)){NORES=true;try{buildShelf(key)}finally{NORES=false}}
 }
 const stackMats=['#4a1812','#1c2e22','#2a2238','#3e2716','#14202e'].map(c=>P({color:c,roughness:.5,bumpMap:leatherBump,bumpScale:.3}));
 function stackLocal(g,x,y,r){const n=2+Math.floor(r()*3);let yy=y;
@@ -1280,7 +1287,7 @@ function paintingMesh(pt,W,H){const k=pt.id+W+'x'+H;if(paintCache[k])return pain
   B(g,.16,.02,.05,0,H/2+f+.03,.06,brass,.008);add(g,new THREE.PlaneGeometry(.14,.012),new THREE.MeshBasicMaterial({color:'#fff2c8'}),0,H/2+f+.019,.087,false).rotation.x=Math.PI/2;
   g.traverse(m=>{if(m.isMesh)m.castShadow=false});scene.add(g);paintCache[k]=g;return g}
 function applyPaintings(){for(const g of Object.values(paintCache))g.visible=false;const pm=room.paint||{};
-  for(const pt of PAINTINGS){const w=WALL_SLOTS.find(x=>x.id===pm[pt.id]);if(!w)continue;const g=paintingMesh(pt,w.w,w.h);g.position.set(...w.p);g.rotation.y=w.ry;g.visible=true}}
+  for(const pt of PAINTINGS){const w=WALL_SLOTS.find(x=>x.id===pm[pt.id]);if(!w)continue;const g=paintingMesh(pt,w.w,w.h);g.position.set(...w.p);g.rotation.y=w.ry;g.visible=true;g.userData.paintId=pt.id;g.traverse(m=>{m.userData.paintId=pt.id})}}
 /* ---------- eklenebilir eşyalar ---------- */
 let pendulum=null;
 { // yazı masası
@@ -1932,10 +1939,10 @@ function renderTab(){const b=$('#tabbody');$('#room').dataset.t=tab;editMode=tab
     `<div class="grp"><p>Sağ duvardaki pencere</p><div class="chips">${[['yok','Pencere yok'],...Object.entries(VIEWS).map(([k,v])=>[k,v[0]])].map(([k,n])=>`<button data-view="${k}" class="${(VIEWS[room.view]?room.view:'yok')===k?'on':''}">${n}</button>`).join('')}</div></div>`+
     `<div class="grp">${tog('fire','Şöminede ateş yansın',room.fire)}${tog('dust','Havada uçuşan toz zerreleri',room.dust)}</div>`}
   if(tab==='esya'){const row=id=>{const it=MOV[id];const on=(room.items[id]||{}).on??it.def.on;return tog('item:'+id,it.label,on,it.def.on?'':'Yeni')};
-    const ids=Object.keys(MOV);b.innerHTML=`<p class="note">Açtığın eşyalar odada belirir. Yerini “Yerleşim” sekmesinden değiştirebilirsin.</p><div class="grp"><p>Mobilya</p>`+
+    const ids=Object.keys(MOV);b.innerHTML=`<p class="note">Açtığın eşyalar odada belirir. Odada bir eşyaya, süse, çiçeğe ya da tabloya <b>basılı tutup sürükleyerek</b> yerini değiştirebilirsin.</p><div class="grp"><p>Mobilya</p>`+
     ids.filter(id=>!MOV[id].cat).map(row).join('')+'</div><div class="grp"><p>Aksesuarlar</p>'+ids.filter(id=>MOV[id].cat==='aks').map(row).join('')+'</div>'}
   if(tab==='sus'){const sel=(a,extra)=>`<div class="accrow"><span>${esc(a.label)}</span><select data-acc="${a.id}">${[['','Yok'],...Object.entries(SECTIONS).map(([k,v])=>[k,v.short+' rafı']),...extra].map(([k,n])=>`<option value="${k}" ${((room.shelfAcc||{})[a.id]||'')===k?'selected':''}>${esc(n)}</option>`).join('')}</select></div>`;
-    b.innerHTML=`<p class="note">Bir başlığa dokun, listeden yerini seç. Odadaki bir süse dokunursan ona ad ve not verebilirsin.</p>`+
+    b.innerHTML=`<p class="note">Bir başlığa dokun, listeden yerini seç. Ya da odada bir süse, çiçeğe veya tabloya <b>basılı tut ve sürükle</b>: istediğin rafa, sıraya ya da duvara bırak. Bir süse kısaca dokunursan ona ad ve not verebilirsin.</p>`+
     `<details class="grp" data-g="tablo" ${openG.has('tablo')?'open':''}><summary>Tablolar (${PAINTINGS.length})</summary>`+PAINTINGS.map(pt=>`<div class="accrow"><span>${esc(pt.label)}</span><select data-paint="${pt.id}">${[['','Yok'],...WALL_SLOTS.map(w=>[w.id,w.label])].map(([k,n])=>`<option value="${k}" ${((room.paint||{})[pt.id]||'')===k?'selected':''}>${esc(n)}</option>`).join('')}</select></div>`).join('')+'</details>'+
     `<details class="grp" data-g="cicek" ${openG.has('cicek')?'open':''}><summary>Çiçekler (${FLOWERS.length})</summary>`+SHELF_ACC.filter(a=>a.cat==='cicek').map(a=>sel(a,[['oda','Odada (yerde)']])).join('')+'</details>'+
     `<details class="grp" data-g="sus" ${openG.has('sus')?'open':''}><summary>Raf süsleri (${SHELF_ACC.length-FLOWERS.length})</summary>`+SHELF_ACC.filter(a=>a.cat!=='cicek').map(a=>sel(a,[])).join('')+'</details>'}
@@ -1982,6 +1989,38 @@ function pickMov(e){const r=canvas.getBoundingClientRect();ndc.set((e.clientX-r.
   const objs=Object.values(MOV).filter(m=>m.movable&&m.g.visible).map(m=>m.g);const h=ray.intersectObjects(objs,true).find(h=>h.object.userData.mov);return h?h.object.userData.mov:null}
 function floorAt(e){const r=canvas.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ndc,camera);return ray.ray.intersectPlane(floorPlane,_hit)}
 
+
+/* ---------- basılı tutup sürükleyerek taşıma ---------- */
+window.__probe=()=>({accMeshes,cases,camera,THREE,paintCache});
+const evAt=d=>({clientX:d.x,clientY:d.y});
+function dragHint(t){const h=$('#dragHint');h.textContent=t;h.hidden=!t}
+function holdStart(d){const e=evAt(d);
+  const m=pick(e);if(m&&m.userData.acc&&m.userData.accKey!=='oda'){const o=m.userData.accObj;d.hold={type:'acc',id:m.userData.acc,o,from:m.userData.accKey,parent:o.parent,pos:o.position.clone(),s0:o.scale.x};o.scale.setScalar(d.hold.s0*1.18);
+    dragHint(SHELF_ACC.find(a=>a.id===d.hold.id)?.cat==='cicek'?'İstediğin rafa ya da yere sürükle, bırak':'İstediğin rafa sürükle, bırak');buzz();closeCard();return}
+  const mv=pickMov(e);if(mv){const f=floorAt(e);const g=MOV[mv].g;d.drag={id:mv,ox:f?g.position.x-f.x:0,oz:f?g.position.z-f.z:0};d.lpMov=true;selectMov(mv);dragHint('Yerine sürükle, bırak');buzz();return}
+  const r=canvas.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ndc,camera);
+  const pg=Object.values(paintCache).filter(g=>g.visible);const ph=ray.intersectObjects(pg,true)[0];
+  if(ph&&ph.distance<9&&ph.object.userData.paintId){d.hold={type:'paint',id:ph.object.userData.paintId,from:(room.paint||{})[ph.object.userData.paintId],to:null};dragHint('Duvardaki başka bir yere sürükle, bırak');buzz()}}
+function buzz(){try{navigator.vibrate&&navigator.vibrate(18)}catch(e){}}
+function slotAt(e,skip){const r=canvas.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ndc,camera);
+  const keys=Object.keys(SECTIONS).filter(k=>cases[k]);const hits=ray.intersectObjects(keys.map(k=>cases[k].g),true).filter(h=>!(skip&&h.object.userData.accObj===skip)&&h.distance<8);
+  for(const h of hits){let o=h.object,key=null;while(o){const k=keys.find(k=>cases[k].g===o);if(k){key=k;break}o=o.parent}if(!key)continue;
+    const c=cases[key];const lp=c.books.worldToLocal(h.point.clone());let best=null;for(const s of c.slots){if(lp.x<s.x0-.05||lp.x>s.x1+.05||s.y>lp.y+.06)continue;if(!best||s.y>best.y)best=s}
+    if(best)return{key,s:best,x:Math.max(best.x0+.08,Math.min(best.x1-.08,lp.x))}}return null}
+function holdMove(e){const H=down.hold;down.moved=true;
+  if(H.type==='acc'){const t=slotAt(e,H.o);H.to=t;const a=SHELF_ACC.find(a=>a.id===H.id);
+    if(t){const c=cases[t.key];if(H.o.parent!==c.books)c.books.add(H.o);H.o.visible=true;H.o.position.set(t.x,t.s.y,CD/2+.04);dragHint((SECTIONS[t.key]?.short||'')+' rafı · '+(5-t.s.row)+'. sıra')}
+    else{const f=floorAt(e);if(a&&a.cat==='cicek'&&f){H.floor={x:f.x,z:f.z};H.o.visible=false;dragHint('Yere bırak')}else{H.floor=null;H.o.visible=true;dragHint('Bir rafın üstüne getir')}}}
+  else if(H.type==='paint'){let best=null,bd=1e9;const v=new THREE.Vector3();const r=canvas.getBoundingClientRect();
+    for(const w of WALL_SLOTS){v.set(...w.p).project(camera);if(v.z>1)continue;const sx=(v.x+1)/2*r.width+r.left,sy=(1-v.y)/2*r.height+r.top;const dd=Math.hypot(sx-e.clientX,sy-e.clientY);if(dd<bd){bd=dd;best=w}}
+    if(best&&bd<260&&best.id!==H.to){H.to=best.id;const pm={...(room.paint||{})};const other=Object.keys(pm).find(k=>pm[k]===best.id&&k!==H.id);if(other)pm[other]=H.from;pm[H.id]=best.id;const keep=room.paint;room.paint=pm;applyPaintings();room.paint=keep;dragHint(best.label)}}}
+function holdEnd(e,cancel){const H=down&&down.hold;dragHint('');if(!H)return;
+  if(H.type==='acc'){H.o.scale.setScalar(H.s0);const a=SHELF_ACC.find(a=>a.id===H.id);const old=H.from;
+    if(cancel||(!H.to&&!H.floor)){if(H.o.parent!==H.parent)H.parent.add(H.o);H.o.position.copy(H.pos);H.o.visible=true;return}
+    if(H.to){room.shelfAcc={...room.shelfAcc,[H.id]:H.to.key};room.accPos={...(room.accPos||{}),[H.id]:{row:H.to.s.row,bay:H.to.s.bay,side:H.to.x<(H.to.s.x0+H.to.s.x1)/2?'l':'r'}};saveRoom();syncFloorFlowers();buildShelf(old);if(H.to.key!==old)buildShelf(H.to.key)}
+    else if(H.floor){room.shelfAcc={...room.shelfAcc,[H.id]:'oda'};saveRoom();setItem('fl_'+H.id,{x:H.floor.x,z:H.floor.z,on:true});syncFloorFlowers();buildShelf(old)}}
+  else if(H.type==='paint'){if(!cancel&&H.to){const pm={...(room.paint||{})};const other=Object.keys(pm).find(k=>pm[k]===H.to&&k!==H.id);if(other)pm[other]=H.from;pm[H.id]=H.to;room.paint=pm;saveRoom()}applyPaintings()}}
+
 /* ================= hareket ================= */
 const view={x:0,z:1.6,yaw:0,pitch:.1,h:1.65};const HMIN=.75,HMAX=2.7;let tween=null;window.__view=view;
 function flyTo(key){current=key;renderNav();if(typeof renderPlan==='function'){renderPlan();renderColp()}const s=SECTIONS[key];let dy=s.yaw-view.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));
@@ -1998,17 +2037,20 @@ function focusBook(m){m.getWorldPosition(_bp);const fx=-Math.sin(view.yaw),fz=-M
 function walkTo(x,z){const L=RW-.95;tween={s:performance.now(),from:{...view},to:{x:Math.max(-L,Math.min(L,x)),z:Math.max(-L,Math.min(L,z)),yaw:view.yaw,pitch:view.pitch},dur:900}}
 function walk(d){const L=RW-.95;view.x=Math.max(-L,Math.min(L,view.x-Math.sin(view.yaw)*d));view.z=Math.max(-L,Math.min(L,view.z-Math.cos(view.yaw)*d))}
 const pdist=()=>{const [a,b]=[...pts.values()];return Math.hypot(a.x-b.x,a.y-b.y)};
-canvas.addEventListener('pointerdown',e=>{pts.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pts.size===2&&!(down&&down.drag)){pinch={d:pdist()};down=null;tween=null;return}if(pts.size>2)return;down={x:e.clientX,y:e.clientY,lx:e.clientX,ly:e.clientY,moved:false};canvas.setPointerCapture(e.pointerId);
+canvas.addEventListener('pointerdown',e=>{pts.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pts.size===2&&!(down&&(down.drag||down.hold))){if(down)clearTimeout(down.lp);pinch={d:pdist()};down=null;tween=null;return}if(pts.size>2)return;down={x:e.clientX,y:e.clientY,lx:e.clientX,ly:e.clientY,moved:false};canvas.setPointerCapture(e.pointerId);
+  if(!editMode){const d0=down;d0.lp=setTimeout(()=>{if(down===d0&&!d0.moved&&pts.size===1)holdStart(d0)},430)}
   if(editMode){const id=pickMov(e);if(id){selectMov(id);const f=floorAt(e);const g=MOV[id].g;down.drag={id,ox:f?g.position.x-f.x:0,oz:f?g.position.z-f.z:0}}}});
 canvas.addEventListener('pointermove',e=>{if(pts.has(e.pointerId))pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(pinch){if(pts.size===2){const d=pdist();walk((d-pinch.d)*.005);pinch.d=d}return}
+  if(down&&down.hold){holdMove(e);return}
   if(down&&down.drag){const f=floorAt(e);if(f){const g=MOV[down.drag.id].g;const L=RW-.4;g.position.x=Math.max(-L,Math.min(L,f.x+down.drag.ox));g.position.z=Math.max(-L,Math.min(L,f.z+down.drag.oz))}down.moved=true;return}
   if(down){if(!down.moved&&Math.hypot(e.clientX-down.x,e.clientY-down.y)>5)down.moved=true;
     if(down.moved){tween=null;view.yaw+=(e.clientX-down.lx)*.0038;const dy=e.clientY-down.ly;const nh=view.h+dy*.0045;if(nh>=HMIN&&nh<=HMAX){view.h=nh;view.pitch*=.97}else{view.h=Math.max(HMIN,Math.min(HMAX,nh));view.pitch=Math.max(-.75,Math.min(.75,view.pitch+dy*.0038))}}
     down.lx=e.clientX;down.ly=e.clientY;return}
   hovered=pick(e);canvas.style.cursor=editMode&&pickMov(e)?'move':hovered?'pointer':'grab'});
+canvas.addEventListener('pointercancel',()=>{if(down){clearTimeout(down.lp);if(down.hold)holdEnd(null,true)}});
 ['pointerup','pointercancel'].forEach(t=>canvas.addEventListener(t,e=>{pts.delete(e.pointerId);if(pinch){if(pts.size<2)pinch=null;down=null}}));
-canvas.addEventListener('pointerup',e=>{if(down&&down.drag){const g=MOV[down.drag.id].g;setItem(down.drag.id,{x:g.position.x,z:g.position.z})}
+canvas.addEventListener('pointerup',e=>{if(down)clearTimeout(down.lp);if(down&&down.hold){holdEnd(e);down=null;return}if(down&&down.drag){const g=MOV[down.drag.id].g;setItem(down.drag.id,{x:g.position.x,z:g.position.z});if(down.lpMov){$('#dragHint').hidden=true;selectMov(null)}}
   else if(down&&!down.moved){if(editMode){if(!pickMov(e))selectMov(null)}else{const m=pick(e);if(m&&m.userData.acc){openAcc(m.userData.acc,m.userData.accObj);focusBook(m)}else if(m){openCard(m.userData.book.id);focusBook(m)}else{const now=performance.now();if(now-lastTap<350){const f=floorAt(e);if(f)walkTo(f.x,f.z)}lastTap=now;closeCard()}}}down=null});
 canvas.addEventListener('pointerleave',()=>{hovered=null});
 canvas.addEventListener('wheel',e=>{e.preventDefault();tween=null;if(e.ctrlKey){walk(-e.deltaY*.01)}else vel.f+=-Math.sign(e.deltaY)*1.6},{passive:false});
