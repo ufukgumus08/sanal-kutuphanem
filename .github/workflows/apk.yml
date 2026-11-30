@@ -40,6 +40,8 @@ jobs:
           for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do cp $GITHUB_WORKSPACE/android-res/mipmap-$d/*.png mipmap-$d/; done
           printf '<?xml version="1.0" encoding="utf-8"?>\n<resources><color name="ic_launcher_background">#1C120C</color></resources>\n' > values/ic_launcher_background.xml
           find . -name 'splash.png' -exec cp $GITHUB_WORKSPACE/android-res/splash.png {} \;
+          rm -f drawable-v24/ic_launcher_foreground.xml drawable-anydpi-v24/ic_launcher_foreground.xml
+          for f in ic_launcher ic_launcher_round; do printf '<?xml version="1.0" encoding="utf-8"?>\n<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n<background android:drawable="@color/ic_launcher_background"/>\n<foreground android:drawable="@mipmap/ic_launcher_foreground"/>\n</adaptive-icon>\n' > mipmap-anydpi-v26/$f.xml; done
       - name: APK derle
         working-directory: cap/android
         run: |
