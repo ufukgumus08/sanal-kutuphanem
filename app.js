@@ -22,10 +22,10 @@ var MAX=40,lastSnap=0;
 function parse(v,d){try{return v==null?d:JSON.parse(v)}catch(e){return d}}
 function state(over){var g=function(k){return over&&k in over?over[k]:localStorage.getItem(k)};
   return{app:'sanal-kutuphane',v:1,date:new Date().toISOString(),books:parse(g(KEY),[]),collections:parse(g(KEY+'.col'),[]),room:parse(g(KEY+'.room'),null),del:parse(g(KEY+'.del'),[]),quality:g(KEY+'.q')||undefined}}
-function snap(reason,data){data=data||state();if(!data.books.length&&!data.collections.length)return;lastSnap=Date.now();
+function snap(reason,data){data=data||state();if(!data.books.length&&!data.collections.length)return Promise.resolve();lastSnap=Date.now();
   var rec={t:Date.now()+Math.random(),reason:reason,n:data.books.length,c:data.collections.length,data:data};
-  db().then(function(d){var tx=d.transaction('snaps','readwrite'),st=tx.objectStore('snaps');st.put(rec);
-    var q=st.getAllKeys();q.onsuccess=function(){var k=(q.result||[]).sort(function(a,b){return a-b});for(var i=0;i<k.length-MAX;i++)st.delete(k[i])}}).catch(function(){})}
+  return db().then(function(d){var tx=d.transaction('snaps','readwrite'),st=tx.objectStore('snaps');st.put(rec);
+    var q=st.getAllKeys();q.onsuccess=function(){var k=(q.result||[]).sort(function(a,b){return a-b});for(var i=0;i<k.length-MAX;i++)st.delete(k[i])};return new Promise(function(ok){tx.oncomplete=ok;tx.onerror=ok;tx.onabort=ok})}).catch(function(){})}
 var orig=Storage.prototype.setItem;
 Storage.prototype.setItem=function(k,v){
   if(this===localStorage&&(k===KEY||k===KEY+'.col')){var old=localStorage.getItem(k);
@@ -45,6 +45,27 @@ function banner(s){var b=document.createElement('div');b.className='autobn';
   b.innerHTML='<p>Kütüphanen boş görünüyor. <b>'+fmt(s.t)+'</b> tarihli otomatik yedekte <b>'+s.n+' kitap</b> var.</p><div><button class="primary">Geri yükle</button><button>Kapat</button></div>';
   var bt=b.querySelectorAll('button');bt[0].onclick=function(){restoreNow(s)};bt[1].onclick=function(){b.remove()};document.body.appendChild(b)}
 
+
+/* güncelleme: yeni sürüm varsa açılışta sor */
+var APP_V='e4b7653c',SITE='https://ufukgumus08.github.io/sanal-kutuphanem/',APK=SITE.replace('ufukgumus08.github.io/sanal-kutuphanem/','github.com/ufukgumus08/sanal-kutuphanem/releases/download/apk/SanalKutuphanem.apk');
+var lastCheck=0,updShown=false;
+function swReg(){return'serviceWorker'in navigator?navigator.serviceWorker.getRegistration():Promise.resolve(null)}
+function checkUpdate(){if(updShown||Date.now()-lastCheck<20*60*1000)return;lastCheck=Date.now();
+  fetch((NATIVE?SITE:'')+'version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){
+    if(!j||!j.v)return;if(j.v===APP_V){if(!NATIVE)swReg().then(function(g){if(g&&g.waiting)g.waiting.postMessage('skip')});return}
+    if(sessionStorage.getItem('upd-later')===j.v)return;whenReady(function(){updBanner(j)})}).catch(function(){})}
+function updBanner(j){if(updShown)return;updShown=true;var b=document.createElement('div');b.className='autobn';
+  b.innerHTML='<p><b>Yeni sürüm hazır.</b> Şimdi güncellemek ister misin?'+(j.notes?'<br><small style="opacity:.8">Yenilikler: '+String(j.notes).replace(/[<>&]/g,'')+'</small>':'')+'<br><small style="opacity:.8">Kitapların ve düzenin silinmez; güncellemeden önce otomatik yedek alınır.</small></p><div><button class="primary">Güncelle</button><button>Sonra</button></div>';
+  var bt=b.querySelectorAll('button');bt[1].onclick=function(){sessionStorage.setItem('upd-later',j.v);b.remove();updShown=false};
+  bt[0].onclick=function(){bt[0].disabled=bt[1].disabled=true;bt[0].textContent='Yedek alınıyor…';
+    snap('Güncellemeden önce').then(function(){if(NATIVE){bt[0].textContent='İndiriliyor…';b.querySelector('p').innerHTML='<b>Yeni sürüm indiriliyor.</b> İnince dosyayı aç ve <b>Güncelle</b>’ye dokun. Kitapların yerinde kalır.';
+        var P=Capacitor.Plugins;(P.Browser?P.Browser.open({url:APK}):Promise.reject()).catch(function(){location.href=APK});setTimeout(function(){b.remove();updShown=false},9000);return}
+      bt[0].textContent='Güncelleniyor…';var done=false,go=function(){if(!done){done=true;location.reload()}};
+      navigator.serviceWorker.addEventListener('controllerchange',go);setTimeout(go,15000);
+      swReg().then(function(g){if(!g)return go();var skip=function(w){w.postMessage('skip')};if(g.waiting)return skip(g.waiting);
+        g.update().then(function(){var w=g.installing||g.waiting;if(!w)return go();if(w.state==='installed')return skip(w);w.addEventListener('statechange',function(){if(w.state==='installed')skip(w);else if(w.state==='redundant')go()})}).catch(go)})})};
+  document.body.appendChild(b)}
+setTimeout(checkUpdate,2500);document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')checkUpdate()});
 var css=document.createElement('style');css.textContent='.autobn{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 12px);z-index:99;background:rgba(28,18,12,.96);border:1px solid #c9a45a;border-radius:14px;padding:12px 14px;color:#f1e6d0;font:15px/1.4 "Source Sans 3",system-ui,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.5)}.autobn p{margin:0 0 10px}.autobn div{display:flex;gap:8px}.autobn button{flex:1}'
  +'.autolist{margin-top:8px;max-height:40vh;overflow:auto;border-top:1px solid rgba(255,255,255,.1)}.autolist .ar{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.08);font-size:14px}.autolist .ar span{flex:1}.autolist .ar small{display:block;opacity:.7}.autolist .ar button{flex:none;padding:6px 10px}#autoBtn{width:100%;margin-top:8px}';
 whenReady(function(){document.head.appendChild(css);var foot=document.querySelector('.roomfoot');if(!foot)return;
