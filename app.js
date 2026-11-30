@@ -14,6 +14,7 @@ window.__appDL={save:async function(o){if(NATIVE){var P=Capacitor.Plugins;var w=
   if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:o.filename});return}catch(e){if(e&&e.name==='AbortError'){var er=new Error('cancel');er.code='cancelled';throw er}}}
   var u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=o.filename;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},5000)}};
 
+if(NATIVE)window.__nativeImg=async function(url){var r=await Capacitor.Plugins.CapacitorHttp.get({url:url,responseType:'blob'});if(r.status>=400||!r.data)return null;var h=r.headers||{};return 'data:'+(h['Content-Type']||h['content-type']||'image/jpeg')+';base64,'+r.data};
 /* otomatik yedekler (IndexedDB, kapaklar hariç) */
 var dbp=null;function db(){return dbp||(dbp=new Promise(function(res,rej){var r=indexedDB.open('sanal-kutuphanem-yedekler',1);r.onupgradeneeded=function(){r.result.createObjectStore('snaps',{keyPath:'t'})};r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)}}))}
 function all(){return db().then(function(d){return new Promise(function(res){var q=d.transaction('snaps').objectStore('snaps').getAll();q.onsuccess=function(){res((q.result||[]).sort(function(a,b){return b.t-a.t}))};q.onerror=function(){res([])}})}).catch(function(){return[]})}
