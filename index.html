@@ -50,6 +50,8 @@ nav button.on{border-color:var(--brass);background:rgba(232,201,122,.16)}
 #acard .kind{margin:0 0 8px;color:var(--mute);font-size:14px}#acard .lore{margin:0 0 12px;font:italic 17px/1.35 "Cormorant Garamond",serif;color:#e9dcc0;border-left:2px solid var(--brass);padding-left:10px}#acard .since{font-size:12px;color:var(--mute);margin:8px 0 0}
 #card{position:fixed;top:84px;right:12px;width:min(340px,calc(100% - 24px));padding:18px 18px 14px}
 #card[hidden],#modal[hidden],#pad[hidden]{display:none}
+#card .grab,#cExpand{display:none}
+#cExpand{width:100%;margin-top:6px;background:transparent;border:0;color:var(--brass);font-size:14px;min-height:36px}
 #card .sec{margin:0;font-size:13px;color:var(--brass);font-weight:600}
 #card h2{margin:4px 34px 2px 0;font:700 30px/1.08 "Cormorant Garamond",serif;text-wrap:balance}
 #card .author{margin:0 0 12px;color:var(--mute)}
@@ -189,7 +191,15 @@ body:has(#room:not([hidden])) .hint,body:has(#plan:not([hidden])) .hint,body:has
  nav button{padding:0 7px;font-size:12px}
  header{gap:4px}
  .hint{display:none}
- #card{top:auto;bottom:8px;right:8px;left:8px;width:auto;max-height:60vh;overflow:auto}
+ #card{top:auto;bottom:8px;right:8px;left:8px;width:auto;max-height:72vh;overflow:auto;padding-top:6px;overscroll-behavior:contain}
+ #card .grab{display:block;position:sticky;top:-6px;z-index:2;margin:0 -18px 2px;height:26px;touch-action:none;cursor:grab;background:transparent;border:0;width:calc(100% + 36px)}
+ #card .grab::before{content:"";display:block;margin:9px auto 0;width:44px;height:5px;border-radius:3px;background:rgba(232,200,120,.55)}
+ #card #cSec,#card #cHead{touch-action:none}
+ #card.peek{overflow:hidden}
+ #card.peek .whenrow,#card.peek #cNetCover,#card.peek #cNetRes,#card.peek #cMoreBtn,#card.peek #cMore,#card.peek #cDel{display:none}
+ #card.peek #cExpand{display:block}
+ #card.peek h2{font-size:25px}#card.peek .author{margin-bottom:8px}
+ #card.drag{transition:none}
  #room{top:64px;bottom:8px;left:8px;right:8px;width:auto;max-height:none}
  body:has(#room:not([hidden])) #botBtns{display:none}
  #botBtns{left:8px;bottom:8px;flex-direction:column;align-items:flex-start}
@@ -273,6 +283,7 @@ body:has(#room:not([hidden])) .hint,body:has(#plan:not([hidden])) .hint,body:has
 </div>
 
 <aside id="card" class="panel" hidden aria-live="polite">
+  <button type="button" class="grab" id="cGrab" aria-label="Kartı büyüt ya da küçült"></button>
   <button class="x" id="cardClose" aria-label="Kapat">×</button>
   <p class="sec" id="cSec"></p>
   <div id="cHead"><img id="cHeadImg" alt=""><div><h2 id="cTitle"></h2>
@@ -281,6 +292,7 @@ body:has(#room:not([hidden])) .hint,body:has(#plan:not([hidden])) .hint,body:has
   <div class="whenrow"><label id="cWhenL"><span id="cWhenT">Ne zaman</span><select id="cWhen"></select></label><label id="cMonL">Okuduğum ay<select id="cMon"></select></label></div>
   <button type="button" id="cNetCover">🔎 Gerçek kapağını bul</button><ul id="cNetRes" class="kres" hidden></ul>
   <div class="cact"><button id="cOpen" class="primary">Kitabı aç · alıntılar</button><button id="cDone" hidden>Bitti, okudum</button><button id="cStart" hidden class="ghost">Okumaya başladım</button></div>
+  <button type="button" id="cExpand">Ayrıntılar ▴</button>
   <button id="cMoreBtn" aria-expanded="false">Not ve ayarlar</button>
   <div id="cMore" hidden>
   <label>Notum<textarea id="cNote" rows="3" placeholder="Bu kitap hakkında kısa bir not…"></textarea></label>
@@ -1400,10 +1412,22 @@ let selectedId=null,hovered=null,current='read';const keys=new Set();
 function renderNav(){$('#nav').innerHTML=Object.entries(SECTIONS).map(([k,s])=>`<button data-s="${k}" class="${k===current?'on':''}">${esc(s.short)}<b>${books.filter(b=>b.section===k).length}</b></button>`).join('')}
 $('#nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)flyTo(b.dataset.s)});
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function openCard(id){const b=books.find(x=>x.id===id);if(!b)return closeCard();$('#cMore').hidden=true;$('#cMoreBtn').setAttribute('aria-expanded','false');$('#cMoreBtn').textContent='Not ve ayarlar';if(!$('#room').hidden){$('#room').hidden=true;renderTab()}selectedId=id;$('#card').hidden=false;
+function openCard(id){const b=books.find(x=>x.id===id);if(!b)return closeCard();$('#cMore').hidden=true;$('#cMoreBtn').setAttribute('aria-expanded','false');$('#cMoreBtn').textContent='Not ve ayarlar';if(!$('#room').hidden){$('#room').hidden=true;renderTab()}selectedId=id;$('#card').hidden=false;$('#card').classList.toggle('peek',SHEET());$('#card').style.transform='';$('#card').scrollTop=0;lastInput=performance.now();
   $('#cSec').textContent=SECTIONS[b.section].name;$('#cTitle').textContent=b.title;$('#cAuthor').textContent=(b.author||'Yazar belirtilmemiş')+(b.section==='read'&&b.readMonth&&b.year?` · ${AYLAR[b.readMonth-1]} ${b.year}'da okudum`:'')+(b.fav?' · ★ favori':'');$('#cNote').value=b.note||'';
   setWhen('#cWhenL','#cWhenT','#cWhen',b.section,b.section==='read'?(b.reading?'now':b.year):b.month);cardActs(b);cMonSync(b);$('#plan').hidden=true;$('#colp').hidden=true;renderCardExtras(b);
   $('#cMove').innerHTML=Object.entries(SECTIONS).map(([k,s])=>`<button data-s="${k}" class="${k===b.section?'on':''}">${esc(s.short)}</button>`).join('');resetDel()}
+const SHEET=()=>matchMedia('(max-width:600px)').matches;
+/* alt sayfa: tutamaçtan ya da başlıktan aşağı çek → küçült/kapat, yukarı çek → büyüt */
+{const cd=$('#card');let sy=null,dy=0,moved=false;
+  const setPeek=v=>{cd.classList.toggle('peek',v);cd.scrollTop=0;lastInput=performance.now()};
+  $('#cExpand').onclick=()=>setPeek(false);
+  const start=e=>{if(!SHEET()||e.target.closest('select,input,textarea,a,#cardClose,#cExpand'))return;sy=e.clientY;dy=0;moved=false;cd.classList.add('drag');try{cd.setPointerCapture(e.pointerId)}catch(_){}};
+  for(const el of [$('#cGrab'),$('#cSec'),$('#cHead')])el.addEventListener('pointerdown',start);
+  cd.addEventListener('pointermove',e=>{if(sy===null)return;dy=e.clientY-sy;if(Math.abs(dy)>6)moved=true;cd.style.transform=dy>0?`translateY(${dy}px)`:`translateY(${Math.max(dy,-40)*.3}px)`;lastInput=performance.now()});
+  const end=()=>{if(sy===null)return;sy=null;cd.classList.remove('drag');cd.style.transform='';
+    if(!moved){setPeek(!cd.classList.contains('peek'));return}
+    if(dy>70){if(cd.classList.contains('peek'))closeCard();else setPeek(true)}else if(dy<-35)setPeek(false)};
+  cd.addEventListener('pointerup',end);cd.addEventListener('pointercancel',end)}
 function closeCard(){selectedId=null;$('#card').hidden=true;if(typeof closeAcc==='function')closeAcc(true);renderPlan();renderColp()}
 function colHas(cid,bid){const c=collections.find(x=>x.id===cid);return!!c&&c.ids.includes(bid)}
 function renderCardExtras(b){$('#cNetCover').textContent=COVERS[b.id]?'🔎 Başka kapak seç':'🔎 Gerçek kapağını bul';if(b.id!==renderCardExtras.last){$('#cNetRes').hidden=true;renderCardExtras.last=b.id}
@@ -2128,7 +2152,7 @@ addEventListener('resize',resize);
 const clock=new THREE.Clock();const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
 let lastInput=performance.now(),skip=0,fc=0,colBoxes=[];['pointerdown','pointermove','wheel','keydown','touchstart'].forEach(t=>addEventListener(t,()=>lastInput=performance.now(),{passive:true}));
 const COARSE=matchMedia('(pointer:coarse)').matches;
-let lastR=0,animBusy=false,perfN=0,perfT=0;
+let lastR=0,cardOff=0,cardMov=false,animBusy=false,perfN=0,perfT=0;
 function loop(){const now=performance.now();const eco=quality==='eco';
   const active=tween||keys.size||down||pinch||now-lastInput<1500||Math.abs(vel.f)+Math.abs(vel.s)>.01||animBusy;
   const minI=eco?(active||shadowDirty?32:2000):(COARSE?(active?15:45):0);
@@ -2141,8 +2165,11 @@ function loop(){const now=performance.now();const eco=quality==='eco';
   if(!editMode){if(!(fc++%45))colBoxes=Object.entries(MOV).filter(([k,m])=>m.g.visible&&k!=='merdiven').map(([k,m])=>m).map(m=>new THREE.Box3().setFromObject(m.g));
     for(const bx of colBoxes){if(view.h>bx.max.y+.45||bx.max.y<.25)continue;const r=.32,x0=bx.min.x-r,x1=bx.max.x+r,z0=bx.min.z-r,z1=bx.max.z+r;
       if(view.x>x0&&view.x<x1&&view.z>z0&&view.z<z1){const d=[view.x-x0,x1-view.x,view.z-z0,z1-view.z];const i=d.indexOf(Math.min(...d));if(i===0)view.x=x0;else if(i===1)view.x=x1;else if(i===2)view.z=z0;else view.z=z1}}}
-  {const want=(innerWidth<innerHeight?72:55)+(view.fa||0);if(Math.abs(camera.fov-want)>.01){camera.fov=want;camera.updateProjectionMatrix()}}camera.position.set(view.x,view.h+Math.sin(t*.7)*.004,view.z);camera.rotation.set(view.pitch,view.yaw,0);
-  animBusy=false;for(const m of bookMeshes){const sel=m.userData.book.id===selectedId;const inCol=activeCol&&colHas(activeCol,m.userData.book.id);
+  {const want=(innerWidth<innerHeight?72:55)+(view.fa||0);if(Math.abs(camera.fov-want)>.01){camera.fov=want;camera.updateProjectionMatrix()}}
+  {const cd=document.getElementById('card');const ch=(!cd.hidden&&innerWidth<=600)?cd.getBoundingClientRect().height:0;const want=ch?Math.max(0,(ch-120)/2):0;
+    cardMov=Math.abs(want-cardOff)>.5;if(cardMov)cardOff+=(want-cardOff)*Math.min(1,dt*8);else cardOff=want;
+    if(cardOff>.5){camera.setViewOffset(innerWidth,innerHeight,0,cardOff,innerWidth,innerHeight)}else if(camera.view&&camera.view.enabled){camera.clearViewOffset()}}camera.position.set(view.x,view.h+Math.sin(t*.7)*.004,view.z);camera.rotation.set(view.pitch,view.yaw,0);
+  animBusy=cardMov;for(const m of bookMeshes){const sel=m.userData.book.id===selectedId;const inCol=activeCol&&colHas(activeCol,m.userData.book.id);
     const target=sel?.3:inCol?.06:m===hovered?.035:0;if(Math.abs(target-m.userData.pull)>.002)animBusy=true;m.userData.pull+=(target-m.userData.pull)*Math.min(1,dt*8);m.position.z=m.userData.z0+m.userData.pull;
     const rt=sel&&m.userData.pull>.15?Math.PI/2*.92:0;if(Math.abs(rt-m.userData.rot)>.004)animBusy=true;m.userData.rot+=(rt-m.userData.rot)*Math.min(1,dt*6);m.rotation.y=m.userData.rot;
     if(sel)ensureFront(m);const em=m.userData.spine;const want=inCol?.35:0;if(em.emissiveIntensity!==want){em.emissive.set('#6a4a14');em.emissiveIntensity=want}}

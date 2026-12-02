@@ -1,4 +1,4 @@
-const V='kutuphanem-2a168b34';
+const V='kutuphanem-a877fd51';
 const CORE=['./','index.html','app.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/apple-touch-icon.png','vendor/three/three.module.js',
 'vendor/three/addons/environments/RoomEnvironment.js','vendor/three/addons/geometries/RoundedBoxGeometry.js','vendor/three/addons/math/SimplexNoise.js','vendor/three/addons/postprocessing/EffectComposer.js','vendor/three/addons/postprocessing/GTAOPass.js','vendor/three/addons/postprocessing/MaskPass.js','vendor/three/addons/postprocessing/OutputPass.js','vendor/three/addons/postprocessing/Pass.js','vendor/three/addons/postprocessing/RenderPass.js','vendor/three/addons/postprocessing/ShaderPass.js','vendor/three/addons/postprocessing/UnrealBloomPass.js','vendor/three/addons/shaders/CopyShader.js','vendor/three/addons/shaders/GTAOShader.js','vendor/three/addons/shaders/LuminosityHighPassShader.js','vendor/three/addons/shaders/OutputShader.js','vendor/three/addons/shaders/PoissonDenoiseShader.js'];
 // Yeni sürüm kurulur ama kullanıcı "Güncelle" deyene kadar bekler.
