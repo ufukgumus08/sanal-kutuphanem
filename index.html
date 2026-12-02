@@ -49,6 +49,31 @@ nav button.on{border-color:var(--brass);background:rgba(232,201,122,.16)}
 #acard .sec{margin:0;font-size:13px;color:var(--brass);font-weight:600}#acard h2{margin:4px 34px 2px 0;font:700 30px/1.08 "Cormorant Garamond",serif}
 #acard .kind{margin:0 0 8px;color:var(--mute);font-size:14px}#acard .lore{margin:0 0 12px;font:italic 17px/1.35 "Cormorant Garamond",serif;color:#e9dcc0;border-left:2px solid var(--brass);padding-left:10px}#acard .since{font-size:12px;color:var(--mute);margin:8px 0 0}
 #card{position:fixed;top:84px;right:12px;width:min(340px,calc(100% - 24px));padding:18px 18px 14px}
+#covw{position:fixed;inset:0;z-index:60;background:radial-gradient(120% 90% at 50% 0%,#2a1a10,#0c0805 70%);display:flex;flex-direction:column;padding:max(10px,env(safe-area-inset-top)) 10px max(10px,env(safe-area-inset-bottom))}
+#covw[hidden]{display:none}
+#covw .cwtop{display:flex;align-items:center;gap:6px;flex:none}
+#covw .cwtop button{min-width:44px;min-height:44px;border-radius:12px;background:rgba(255,240,210,.06);border:1px solid rgba(232,200,120,.25);color:var(--brass);font-size:22px}
+#covw select{min-height:44px;border-radius:12px;background:#1d130c;color:#f3e6cc;border:1px solid rgba(232,200,120,.3);font-size:16px;padding:0 8px}
+#covw .cwsel{display:flex;gap:6px;flex:1;justify-content:center}
+#covw .cwsum{flex:none;text-align:center;margin:8px 0 6px;font:600 22px/1.1 "Cormorant Garamond",serif;color:var(--brass)}
+#covw .cwsum small{display:block;font:13px system-ui,sans-serif;color:var(--mute);margin-top:2px}
+#cwGrid{flex:1;min-height:0;display:grid;gap:var(--g,10px);align-content:center;justify-content:center;grid-template-columns:repeat(var(--c,3),var(--w,100px));overflow:auto;padding:4px}
+#cwGrid button{padding:0;border:0;background:none;width:var(--w,100px);aspect-ratio:2/3;border-radius:4px 8px 8px 4px;overflow:hidden;position:relative;box-shadow:0 10px 24px rgba(0,0,0,.55),inset 3px 0 0 rgba(0,0,0,.35);transition:transform .15s}
+#cwGrid button:active{transform:scale(.97)}
+#cwGrid img{width:100%;height:100%;object-fit:cover;display:block}
+#cwGrid .fc{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:12% 10%;text-align:center;color:#f6e7c6;background:linear-gradient(135deg,rgba(255,255,255,.14),rgba(0,0,0,.28)),var(--bc,#5a2a1a)}
+#cwGrid .fc::before{content:"";position:absolute;inset:5%;border:1.5px solid rgba(240,210,140,.55);border-radius:3px;pointer-events:none}
+#cwGrid .fc.lt{color:#2a1a0e}#cwGrid .fc.lt::before{border-color:rgba(90,60,20,.5)}
+#cwGrid .fc b{font:700 calc(var(--w,100px)*.13)/1.1 "Cormorant Garamond",serif;overflow-wrap:anywhere}
+#cwGrid .fc i{font:calc(var(--w,100px)*.085)/1.2 system-ui,sans-serif;font-style:normal;opacity:.85}
+#cwGrid .star{position:absolute;top:4px;right:6px;color:#ffd76a;font-size:calc(var(--w,100px)*.14);text-shadow:0 1px 3px #000}
+#cwEmpty{flex:1;display:grid;place-items:center;color:var(--mute);text-align:center;font-size:16px}
+#cwEmpty[hidden]{display:none}
+#cRateRow{margin:0 0 10px}#cRateRow[hidden]{display:none}#cRateRow .rlab{display:block;font-size:13px;color:var(--mute);margin-bottom:5px}#cRateRow .rlab b{color:var(--brass)}
+.rate{display:grid;grid-template-columns:repeat(10,1fr);gap:4px}.rate button{min-height:34px;padding:0;border-radius:9px;font-size:14px;background:rgba(255,240,210,.05);border:1px solid rgba(232,200,120,.22);color:#e9dcc2}
+.rate button.on{background:linear-gradient(#f0d48a,#c9a24e);color:#24170c;border-color:#f0d48a;font-weight:700}.rate button.lit{background:rgba(232,200,120,.22)}
+#card.peek #cRateRow{display:none}
+#cwGrid .rt{position:absolute;left:6px;top:6px;background:rgba(20,12,6,.82);color:#ffd76a;border-radius:8px;padding:1px 6px;font:700 calc(var(--w,100px)*.11) system-ui,sans-serif}
 #card[hidden],#modal[hidden],#pad[hidden]{display:none}
 #card .grab,#cExpand{display:none}
 #cExpand{width:100%;margin-top:6px;background:transparent;border:0;color:var(--brass);font-size:14px;min-height:36px}
@@ -282,6 +307,11 @@ body:has(#room:not([hidden])) .hint,body:has(#plan:not([hidden])) .hint,body:has
   <p class="sample">Raflar boş başlıyor, “+ Ekle” ile kendi kitaplarını dizebilirsin. Yan raflardaki eski deri ciltler ve yatık kitap yığınları süs.</p>
 </div>
 
+<div id="covw" hidden role="dialog" aria-label="Aylık kapak duvarı">
+  <div class="cwtop"><button id="cwPrev" aria-label="Önceki ay">‹</button><div class="cwsel"><select id="cwM" aria-label="Ay"></select><select id="cwY" aria-label="Yıl"></select></div><button id="cwNext" aria-label="Sonraki ay">›</button><button id="cwClose" aria-label="Kapat">×</button></div>
+  <p class="cwsum" id="cwSum"></p>
+  <div id="cwGrid"></div><p id="cwEmpty" hidden>Bu ay okunmuş kitap yok.<br>Oklarla başka bir aya geçebilirsin.</p>
+</div>
 <aside id="card" class="panel" hidden aria-live="polite">
   <button type="button" class="grab" id="cGrab" aria-label="Kartı büyüt ya da küçült"></button>
   <button class="x" id="cardClose" aria-label="Kapat">×</button>
@@ -290,6 +320,7 @@ body:has(#room:not([hidden])) .hint,body:has(#plan:not([hidden])) .hint,body:has
   <p class="author" id="cAuthor"></p></div></div>
   <p id="cReading" hidden>Şu an okuyorum</p>
   <div class="whenrow"><label id="cWhenL"><span id="cWhenT">Ne zaman</span><select id="cWhen"></select></label><label id="cMonL">Okuduğum ay<select id="cMon"></select></label></div>
+  <div id="cRateRow"><span class="rlab">Puanım <b id="cRateV"></b></span><div class="rate" id="cRate"><button type="button" data-r="1">1</button><button type="button" data-r="2">2</button><button type="button" data-r="3">3</button><button type="button" data-r="4">4</button><button type="button" data-r="5">5</button><button type="button" data-r="6">6</button><button type="button" data-r="7">7</button><button type="button" data-r="8">8</button><button type="button" data-r="9">9</button><button type="button" data-r="10">10</button></div></div>
   <button type="button" id="cNetCover">🔎 Gerçek kapağını bul</button><ul id="cNetRes" class="kres" hidden></ul>
   <div class="cact"><button id="cOpen" class="primary">Kitabı aç · alıntılar</button><button id="cDone" hidden>Bitti, okudum</button><button id="cStart" hidden class="ghost">Okumaya başladım</button></div>
   <button type="button" id="cExpand">Ayrıntılar ▴</button>
@@ -331,7 +362,7 @@ body:has(#room:not([hidden])) .hint,body:has(#plan:not([hidden])) .hint,body:has
   <p class="since" id="aSince"></p>
 </aside>
 <div id="botBtns"><button id="roomBtn" class="panel" aria-expanded="false">Odayı düzenle</button><button id="accBtn" class="panel">Raf süsleri</button></div>
-<div id="pills"><button id="listPill" class="panel">Liste</button><button id="sortPill" class="panel" hidden></button><button id="colPill" class="panel" hidden aria-expanded="false">Koleksiyonlar</button><button id="planPill" class="panel" hidden aria-expanded="false">Bu ay okuyacaklarım ▾</button></div>
+<div id="pills"><button id="listPill" class="panel">Liste</button><button id="covPill" class="panel" aria-label="Aylık kapak duvarı">Kapaklar</button><button id="sortPill" class="panel" hidden></button><button id="colPill" class="panel" hidden aria-expanded="false">Koleksiyonlar</button><button id="planPill" class="panel" hidden aria-expanded="false">Bu ay okuyacaklarım ▾</button></div>
 <aside id="plan" class="panel" hidden aria-live="polite"></aside>
 <aside id="colp" class="panel" hidden></aside>
 <aside id="room" class="panel" hidden>
@@ -1174,6 +1205,32 @@ function applyView(){const v=room.view;winG.visible=!!VIEWS[v];if(!VIEWS[v])retu
   const tint=v==='sehir'?'#ffffff':{aksam:'#e8ccb4',gece:'#5a6a98',gunduz:'#ffffff'}[room.mood]||'#ffffff';viewMat.color.set(tint);viewMat.needsUpdate=true}
 
 window.__setView=v=>{room.view=v;applyView()};
+
+/* ================= aylık kapak duvarı ================= */
+{const CW={y:0,m:0};const lightC=c=>{try{const k=new THREE.Color(c||'#5a2a1a');return .2126*k.r+.7152*k.g+.0722*k.b>.35}catch(_){return false}};const cwBooks=(y,m)=>books.filter(b=>b.section==='read'&&!b.reading&&+b.year===y&&+b.readMonth===m);
+  const lastWithBooks=()=>{let best=null;for(const b of books)if(b.section==='read'&&!b.reading&&b.year&&b.readMonth){const k=b.year*12+(b.readMonth-1);if(best===null||k>best)best=k}return best};
+  function layout(n){const g=$('#cwGrid');const W=g.clientWidth-8,H=g.clientHeight-8;const gap=n>12?8:12;let bw=40,bc=1;
+    for(let c=1;c<=Math.max(1,n);c++){const r=Math.ceil(n/c);const w=Math.min((W-gap*(c-1))/c,((H-gap*(r-1))/r)*2/3);if(w>bw){bw=w;bc=c}}
+    bw=Math.max(56,Math.min(bw,260));g.style.setProperty('--c',bc);g.style.setProperty('--w',Math.floor(bw)+'px');g.style.setProperty('--g',gap+'px')}
+  function render(){const {y,m}=CW;const list=cwBooks(y,m).sort((a,b)=>(a.added||0)-(b.added||0));
+    const yrs=new Set([new Date().getFullYear(),y]);for(const b of books)if(b.section==='read'&&b.year)yrs.add(+b.year);
+    $('#cwY').innerHTML=[...yrs].sort((a,b)=>b-a).map(v=>`<option value="${v}"${v===y?' selected':''}>${v}</option>`).join('');
+    $('#cwM').innerHTML=AYLAR.map((a,i)=>`<option value="${i+1}"${i+1===m?' selected':''}>${a}</option>`).join('');
+    $('#cwSum').innerHTML=`${AYLAR[m-1]} ${y}<small>${list.length?list.length+' kitap okudun':'&nbsp;'}</small>`;
+    $('#cwEmpty').hidden=!!list.length;$('#cwGrid').hidden=!list.length;
+    $('#cwGrid').innerHTML=list.map(b=>{const c=COVERS[b.id];return `<button data-id="${esc(b.id)}" aria-label="${esc(b.title)}">${c?`<img src="${c}" alt="">`:`<span class="fc${lightC(b.color)?' lt':''}" style="--bc:${esc(b.color||'#5a2a1a')}"><b>${esc(b.title)}</b><i>${esc(b.author||'')}</i></span>`}${b.fav?'<span class="star">★</span>':''}${b.rating?`<span class="rt">${b.rating}/10</span>`:''}</button>`}).join('');
+    requestAnimationFrame(()=>layout(list.length))}
+  const go=d=>{let k=CW.y*12+CW.m-1+d;CW.y=Math.floor(k/12);CW.m=k%12+1;render()};
+  window.openCovWall=(y,m)=>{const now=new Date();CW.y=y||now.getFullYear();CW.m=m||now.getMonth()+1;
+    if(!y&&!cwBooks(CW.y,CW.m).length){const k=lastWithBooks();if(k!==null){CW.y=Math.floor(k/12);CW.m=k%12+1}}
+    closeCard();$('#covw').hidden=false;render()};
+  $('#covPill').onclick=()=>openCovWall();$('#cwClose').onclick=()=>{$('#covw').hidden=true;lastInput=performance.now()};
+  $('#cwPrev').onclick=()=>go(-1);$('#cwNext').onclick=()=>go(1);
+  $('#cwM').onchange=e=>{CW.m=+e.target.value;render()};$('#cwY').onchange=e=>{CW.y=+e.target.value;render()};
+  $('#cwGrid').onclick=e=>{const x=e.target.closest('button[data-id]');if(!x)return;$('#covw').hidden=true;openBook(x.dataset.id)};
+  addEventListener('resize',()=>{if(!$('#covw').hidden)layout(cwBooks(CW.y,CW.m).length)});
+  {let sx=null;$('#cwGrid').addEventListener('touchstart',e=>{sx=e.touches[0].clientX},{passive:true});$('#cwGrid').addEventListener('touchend',e=>{if(sx===null)return;const dx=e.changedTouches[0].clientX-sx;sx=null;if(Math.abs(dx)>70)go(dx<0?1:-1)})}
+  addEventListener('keydown',e=>{if($('#covw').hidden)return;if(e.key==='Escape')$('#cwClose').click();if(e.key==='ArrowLeft')go(-1);if(e.key==='ArrowRight')go(1)},true)}
 /* ================= mobilya ================= */
 let chandLight,lampLight,catBody=null;let activeCol=null;
 const GLASS=P({color:'#e8f0f0',transparent:true,opacity:.28,roughness:.04,clearcoat:1,envMapIntensity:1.3,depthWrite:false,side:THREE.DoubleSide});
@@ -1413,8 +1470,8 @@ function renderNav(){$('#nav').innerHTML=Object.entries(SECTIONS).map(([k,s])=>`
 $('#nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)flyTo(b.dataset.s)});
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function openCard(id){const b=books.find(x=>x.id===id);if(!b)return closeCard();$('#cMore').hidden=true;$('#cMoreBtn').setAttribute('aria-expanded','false');$('#cMoreBtn').textContent='Not ve ayarlar';if(!$('#room').hidden){$('#room').hidden=true;renderTab()}selectedId=id;$('#card').hidden=false;$('#card').classList.toggle('peek',SHEET());$('#card').style.transform='';$('#card').scrollTop=0;lastInput=performance.now();
-  $('#cSec').textContent=SECTIONS[b.section].name;$('#cTitle').textContent=b.title;$('#cAuthor').textContent=(b.author||'Yazar belirtilmemiş')+(b.section==='read'&&b.readMonth&&b.year?` · ${AYLAR[b.readMonth-1]} ${b.year}'da okudum`:'')+(b.fav?' · ★ favori':'');$('#cNote').value=b.note||'';
-  setWhen('#cWhenL','#cWhenT','#cWhen',b.section,b.section==='read'?(b.reading?'now':b.year):b.month);cardActs(b);cMonSync(b);$('#plan').hidden=true;$('#colp').hidden=true;renderCardExtras(b);
+  $('#cSec').textContent=SECTIONS[b.section].name;$('#cTitle').textContent=b.title;$('#cAuthor').textContent=(b.author||'Yazar belirtilmemiş')+(b.section==='read'&&b.readMonth&&b.year?` · ${AYLAR[b.readMonth-1]} ${b.year}'da okudum`:'')+(b.fav?' · ★ favori':'')+(b.rating?` · ${b.rating}/10`:'');$('#cNote').value=b.note||'';
+  setWhen('#cWhenL','#cWhenT','#cWhen',b.section,b.section==='read'?(b.reading?'now':b.year):b.month);cardActs(b);cMonSync(b);rateSync(b);$('#plan').hidden=true;$('#colp').hidden=true;renderCardExtras(b);
   $('#cMove').innerHTML=Object.entries(SECTIONS).map(([k,s])=>`<button data-s="${k}" class="${k===b.section?'on':''}">${esc(s.short)}</button>`).join('');resetDel()}
 const SHEET=()=>matchMedia('(max-width:600px)').matches;
 /* alt sayfa: tutamaçtan ya da başlıktan aşağı çek → küçült/kapat, yukarı çek → büyüt */
@@ -1517,6 +1574,11 @@ function renderPlan(){const el=$('#plan');const can=(current==='toread'||current
 $('#planPill').onclick=()=>{planOpen=true;colOpen=false;renderColp();renderPlan()};
 $('#plan').addEventListener('click',e=>{if(e.target.closest('[data-close]')){planOpen=false;renderPlan();return}const b=e.target.closest('button[data-id]');if(b)openCard(b.dataset.id)});
 $('#cardClose').onclick=closeCard;
+function rateSync(b){$('#cRateRow').hidden=b.section!=='read';const r=+b.rating||0;$('#cRateV').textContent=r?r+'/10':'(isteğe bağlı)';
+  $('#cRate').querySelectorAll('button').forEach(x=>{const v=+x.dataset.r;x.classList.toggle('on',v===r);x.classList.toggle('lit',v<r)})}
+$('#cRate').addEventListener('click',e=>{const x=e.target.closest('button[data-r]');const b=books.find(y=>y.id===selectedId);if(!x||!b)return;const v=+x.dataset.r;
+  if(+b.rating===v)delete b.rating;else b.rating=v;save();rateSync(b);
+  $('#cAuthor').textContent=(b.author||'Yazar belirtilmemiş')+(b.section==='read'&&b.readMonth&&b.year?` · ${AYLAR[b.readMonth-1]} ${b.year}'da okudum`:'')+(b.fav?' · ★ favori':'')+(b.rating?` · ${b.rating}/10`:'')});
 $('#cNote').addEventListener('input',e=>{const b=books.find(x=>x.id===selectedId);if(b){b.note=e.target.value;save()}});
 
 function undoToast(msg,fn){let t=$('#undoT');if(!t){t=document.createElement('div');t.id='undoT';t.className='panel';document.body.appendChild(t)}clearTimeout(t._h);
