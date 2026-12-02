@@ -217,7 +217,8 @@ body:has(#room:not([hidden])) .hint,body:has(#plan:not([hidden])) .hint,body:has
  header{gap:4px}
  .hint{display:none}
  #card{top:auto;bottom:8px;right:8px;left:8px;width:auto;max-height:72vh;overflow:auto;padding-top:6px;overscroll-behavior:contain}
- #card .grab{display:block;position:sticky;top:-6px;z-index:2;margin:0 -18px 2px;height:26px;touch-action:none;cursor:grab;background:transparent;border:0;width:calc(100% + 36px)}
+ #card .grab{display:block;position:sticky;top:-6px;z-index:2;margin:0 auto 2px;height:26px;touch-action:none;cursor:grab;background:transparent;border:0;width:55%}
+ #card #cardClose{z-index:5}
  #card .grab::before{content:"";display:block;margin:9px auto 0;width:44px;height:5px;border-radius:3px;background:rgba(232,200,120,.55)}
  #card #cSec,#card #cHead{touch-action:none}
  #card.peek{overflow:hidden}
