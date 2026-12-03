@@ -649,7 +649,25 @@ const RW=6,RH=4.2;
 const floor=add(scene,new THREE.PlaneGeometry(12,12),P({map:floorTex,roughnessMap:floorRough,roughness:.6,clearcoat:.35,clearcoatRoughness:.25,envMapIntensity:.5}),0,0,0);
 floor.rotation.x=-Math.PI/2;floor.castShadow=false;
 const ceil=add(scene,new THREE.PlaneGeometry(12,12),M({color:'#2a1d14',roughness:.95}),0,RH,0,false);ceil.rotation.x=Math.PI/2;
-for(let i=-6;i<=6;i+=2){B(scene,.18,.22,12,i,RH-.11,0,woodDark,.01,false);B(scene,12,.22,.18,0,RH-.11,i,woodDark,.01,false)}
+/* cam tavan: önceden üretilmiş balıkgözü gökyüzü (views/gok-*.jpg), bakış yönüne göre sonsuz uzakta gibi örneklenir */
+const ceilWood=ceil.material;const ceilSkyU={skyTint:{value:new THREE.Color(1,1,1)}};
+const ceilSkyMat=new THREE.MeshBasicMaterial({color:'#ffffff',toneMapped:false});
+ceilSkyMat.onBeforeCompile=sh=>{Object.assign(sh.uniforms,ceilSkyU);
+  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vPW;').replace('#include <fog_vertex>','#include <fog_vertex>\nvPW=(modelMatrix*vec4(position,1.)).xyz;');
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vPW;uniform vec3 skyTint;').replace('#include <map_fragment>',`#ifdef USE_MAP
+    vec3 sd=normalize(vPW-cameraPosition);float sth=acos(clamp(sd.y,0.,1.))/1.5707963;float sph=atan(sd.z,sd.x);
+    vec2 suv=vec2(.5+.5*sth*cos(sph),.5-.5*sth*sin(sph));diffuseColor.rgb*=texture2D(map,suv).rgb*skyTint;
+    float fr=pow(1.-clamp(sd.y,0.,1.),4.);diffuseColor.rgb+=vec3(.05,.035,.02)*(.35+fr);
+    #endif`)};
+const ceilTex={};
+function applyCeil(){const on=room.glassCeil!==false;const day=room.mood==='gunduz';const key=day?'gunduz':'gece';
+  if(!on){ceil.material=ceilWood;return}
+  const t=ceilTex[key];
+  if(!t){ceilTex[key]='loading';new THREE.TextureLoader().load('views/gok-'+key+'.jpg',tx=>{tx.colorSpace=THREE.SRGBColorSpace;tx.anisotropy=ANISO;ceilTex[key]=tx;applyCeil();lastInput=performance.now()},undefined,()=>{ceilTex[key]='fail'});ceil.material=ceilWood;return}
+  if(t==='loading'||t==='fail'){ceil.material=ceilWood;return}
+  for(const k in ceilTex)if(k!==key&&ceilTex[k]&&ceilTex[k].dispose){ceilTex[k].dispose();delete ceilTex[k]}
+  ceilSkyMat.map=t;ceilSkyMat.needsUpdate=true;ceilSkyU.skyTint.value.set({aksam:'#c8c4d8',gece:'#ffffff',gunduz:'#f4f6fa'}[room.mood]||'#ffffff');ceil.material=ceilSkyMat}
+for(let i=-6;i<=6;i+=2){B(scene,.09,.13,12,i,RH-.065,0,woodDark,.01,false);B(scene,12,.13,.09,0,RH-.065,i,woodDark,.01,false)}
 const wallMat=M({map:wallTex,roughness:.9,envMapIntensity:.15});
 const walls=[[0,-RW,0],[0,RW,Math.PI],[-RW,0,Math.PI/2],[RW,0,-Math.PI/2]].map(([x,z,ry])=>{
   const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry;scene.add(g);
@@ -1205,7 +1223,7 @@ function applyView(){const v=room.view;winG.visible=!!VIEWS[v];if(!VIEWS[v])retu
   panoU.panoOn.value=usePano?1:0;viewMat.toneMapped=!usePano;viewMat.map=usePano?panoCache[v].t:viewCache[v];
   const tint=v==='sehir'?'#ffffff':{aksam:'#e8ccb4',gece:'#5a6a98',gunduz:'#ffffff'}[room.mood]||'#ffffff';viewMat.color.set(tint);viewMat.needsUpdate=true}
 
-window.__setView=v=>{room.view=v;applyView()};
+window.__setView=v=>{room.view=v;applyView()};window.__setMood=m=>{room.mood=m;applyMood()};
 
 /* ================= aylık kapak duvarı ================= */
 {const CW={y:0,m:0};const lightC=c=>{try{const k=new THREE.Color(c||'#5a2a1a');return .2126*k.r+.7152*k.g+.0722*k.b>.35}catch(_){return false}};const cwBooks=(y,m)=>books.filter(b=>b.section==='read'&&!b.reading&&+b.year===y&&+b.readMonth===m);
@@ -1463,7 +1481,10 @@ const hemi=new THREE.HemisphereLight('#ffe2c0','#2a1a10',.35);scene.add(hemi);
 
 const dustN=500,dpos=new Float32Array(dustN*3);for(let i=0;i<dustN;i++){dpos[i*3]=(Math.random()-.5)*11;dpos[i*3+1]=Math.random()*3.8;dpos[i*3+2]=(Math.random()-.5)*11}
 const dustG=new THREE.BufferGeometry();dustG.setAttribute('position',new THREE.BufferAttribute(dpos,3));
-const dust=new THREE.Points(dustG,new THREE.PointsMaterial({color:'#ffdcae',size:.008,transparent:true,opacity:.5,blending:THREE.AdditiveBlending,depthWrite:false}));scene.add(dust);
+const dustTex=(()=>{const c=document.createElement('canvas');c.width=c.height=32;const g=c.getContext('2d'),r=g.createRadialGradient(16,16,0,16,16,16);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.4,'rgba(255,255,255,.5)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,32,32);return new THREE.CanvasTexture(c)})();
+const dustMat=new THREE.PointsMaterial({color:'#ffdcae',size:.012,map:dustTex,transparent:true,opacity:.5,blending:THREE.AdditiveBlending,depthWrite:false});
+dustMat.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <logdepthbuf_vertex>','gl_PointSize=min(gl_PointSize,4.0*'+(Math.min(devicePixelRatio||1,3)).toFixed(1)+');\n#include <logdepthbuf_vertex>')};
+const dust=new THREE.Points(dustG,dustMat);scene.add(dust);
 
 /* ================= arayüz ================= */
 let selectedId=null,hovered=null,current='read';const keys=new Set();
@@ -1911,7 +1932,7 @@ const OPTS={
   curtain:{label:'Perdeler',list:{bordo:['Bordo','#3a0c12'],yesil:['Yeşil','#12301e'],lacivert:['Lacivert','#121c38'],hardal:['Hardal','#5a3e0e'],krem:['Krem','#8a7a60']}}
 };
 const MOODS={aksam:'Akşam',gece:'Gece',gunduz:'Gün ışığı'};
-const ROOM_DEF={view:'dag',readMode:'yil',shelfAcc:{},wall:'yesil',wood:'ceviz',leather:'bordo',curtain:'bordo',mood:'aksam',fire:true,dust:true,items:{},names:{}};
+const ROOM_DEF={view:'dag',readMode:'yil',shelfAcc:{},wall:'yesil',wood:'ceviz',leather:'bordo',curtain:'bordo',mood:'aksam',fire:true,dust:true,glassCeil:true,items:{},names:{}};
 let room;try{room=JSON.parse(localStorage.getItem(KEY+'.room'))}catch(e){}
 room={...structuredClone(ROOM_DEF),...(room||{})};
 const saveRoom=()=>{try{localStorage.setItem(KEY+'.room',JSON.stringify(room))}catch(e){}window.__touch&&__touch()};
@@ -1926,11 +1947,11 @@ function applyMood(){dirtyShadows();const m=room.mood;
            gece:{exp:.85,hemi:.12,hc:'#c8b8a8',ch:4,spot:30,moon:[9,'#6f8cd0'],sky:nightSky,lamp:6,sc:1.2},
            gunduz:{exp:1.2,hemi:3,hc:'#fff4e6',ch:6,spot:38,moon:[60,'#fff1dc'],sky:daySky,lamp:0,sc:0}}[m]||{};
   renderer.toneMappingExposure=L.exp;hemi.intensity=L.hemi;hemi.color.set(L.hc);chandLight.intensity=L.ch;mainSpots.forEach(s=>s.intensity=L.spot);
-  moons.forEach(s=>{s.intensity=L.moon[0];s.color.set(L.moon[1]);s.angle=m==='gunduz'?1.1:.9});skyMat.map=L.sky;skyMat.needsUpdate=true;if(typeof applyView==='function')applyView();lampLight.intensity=L.lamp;sconces.forEach(s=>s.intensity=L.sc);
+  moons.forEach(s=>{s.intensity=L.moon[0];s.color.set(L.moon[1]);s.angle=m==='gunduz'?1.1:.9});skyMat.map=L.sky;skyMat.needsUpdate=true;applyCeil();if(typeof applyView==='function')applyView();lampLight.intensity=L.lamp;sconces.forEach(s=>s.intensity=L.sc);
 }
 function applyItems(){dirtyShadows();for(const it of Object.values(MOV)){const st=room.items[it.id]||{};const on=st.on??it.def.on;it.g.visible=on;
   if(it.movable){it.g.position.x=st.x??it.def.x;it.g.position.z=st.z??it.def.z;it.g.rotation.y=st.ry??it.def.ry}}
-  flames.forEach(f=>f.visible=room.fire);if(window.__ember)window.__ember.visible=room.fire;dust.visible=room.dust;
+  applyCeil();flames.forEach(f=>f.visible=room.fire);if(window.__ember)window.__ember.visible=room.fire;dust.visible=room.dust;
   if(typeof syncFloorFlowers==='function')syncFloorFlowers();if(selMov&&!MOV[selMov].g.visible)selectMov(null)}
 function applyNames(){for(const k of Object.keys(SECTIONS)){const n=(room.names[k]||'').trim();SECTIONS[k].name=n||DEF_NAMES[k][0];SECTIONS[k].short=n||DEF_NAMES[k][1]}
   $('#fSec').innerHTML=Object.entries(SECTIONS).map(([k,s])=>`<option value="${k}">${esc(s.name)}</option>`).join('');renderNav()}
@@ -2077,7 +2098,7 @@ function renderTab(){const b=$('#tabbody');$('#room').dataset.t=tab;editMode=tab
   if(tab==='renk'){b.innerHTML=Object.entries(OPTS).map(([g,o])=>`<div class="grp"><p>${o.label}</p><div class="chips">${Object.entries(o.list).map(([k,v])=>chip(g,k,v,room[g]===k)).join('')}</div></div>`).join('')+
     `<div class="grp"><p>Ortam ışığı</p><div class="chips">${Object.entries(MOODS).map(([k,n])=>`<button data-mood="${k}" class="${room.mood===k?'on':''}">${n}</button>`).join('')}</div></div>`+
     `<div class="grp"><p>Sağ duvardaki pencere</p><div class="chips">${[['yok','Pencere yok'],...Object.entries(VIEWS).map(([k,v])=>[k,v[0]])].map(([k,n])=>`<button data-view="${k}" class="${(VIEWS[room.view]?room.view:'yok')===k?'on':''}">${n}</button>`).join('')}</div></div>`+
-    `<div class="grp">${tog('fire','Şöminede ateş yansın',room.fire)}${tog('dust','Havada uçuşan toz zerreleri',room.dust)}</div>`}
+    `<div class="grp">${tog('fire','Şöminede ateş yansın',room.fire)}${tog('dust','Havada uçuşan toz zerreleri',room.dust)}${tog('glassCeil','Cam tavan, yukarıda gökyüzü',room.glassCeil!==false)}</div>`}
   if(tab==='esya'){const row=id=>{const it=MOV[id];const on=(room.items[id]||{}).on??it.def.on;return tog('item:'+id,it.label,on,it.def.on?'':'Yeni')};
     const ids=Object.keys(MOV);b.innerHTML=`<p class="note">Açtığın eşyalar odada belirir. Odada bir eşyaya, süse, çiçeğe ya da tabloya <b>basılı tutup sürükleyerek</b> yerini değiştirebilirsin.</p><div class="grp"><p>Mobilya</p>`+
     ids.filter(id=>!MOV[id].cat).map(row).join('')+'</div><div class="grp"><p>Aksesuarlar</p>'+ids.filter(id=>MOV[id].cat==='aks').map(row).join('')+'</div>'}
